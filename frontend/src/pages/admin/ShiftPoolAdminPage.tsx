@@ -126,8 +126,14 @@ export default function ShiftPoolAdminPage() {
     if (!profileId) return "Unknown"
     const p = staffProfiles.find((sp) => sp.id === profileId)
     return p
-      ? `${p.position?.name || "No position"} — Priority ${p.priority}`
+      ? `${p.app_users?.first_name} ${p.app_users?.last_name}`
       : profileId.substring(0, 8)
+  }
+
+  function getStaffRole(profileId?: string) {
+    if (!profileId) return ""
+    const p = staffProfiles.find((sp) => sp.id === profileId)
+    return p?.position?.name || ""
   }
 
   if (loading) {
@@ -243,6 +249,7 @@ export default function ShiftPoolAdminPage() {
                               <TableHead>
                                 <TableRow>
                                   <TableCell>Staff</TableCell>
+                                  <TableCell>Role</TableCell>
                                   <TableCell>Priority</TableCell>
                                   <TableCell>Requested</TableCell>
                                   <TableCell>Status</TableCell>
@@ -260,6 +267,9 @@ export default function ShiftPoolAdminPage() {
                                     <TableRow key={req.id}>
                                       <TableCell>
                                         {getStaffName(req.staff_profile_id)}
+                                      </TableCell>
+                                      <TableCell>
+                                        {getStaffRole(req.staff_profile_id)}
                                       </TableCell>
                                       <TableCell>
                                         <Chip
