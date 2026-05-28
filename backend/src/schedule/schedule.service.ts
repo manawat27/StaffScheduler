@@ -266,11 +266,17 @@ export class ScheduleService {
               // Must match position
               if (sp.position_id !== req.position_id) return false;
 
-              // Must be available on this day of week
+              // Must be available on this day of week for this shift bucket
               const avail = sp.availability?.find(
                 (a) => a.day_of_week === dayOfWeek,
               );
-              if (avail && !avail.is_available) return false;
+              if (avail) {
+                // Shifts starting before 15:00 are "morning"; at or after are "night"
+                const [startH] = shiftType.start_time.split(":").map(Number);
+                const isMorningShift = startH < 15;
+                if (isMorningShift && !avail.is_available_morning) return false;
+                if (!isMorningShift && !avail.is_available_night) return false;
+              }
 
               // Must not have approved time-off on this date
               const hasTimeOff = timeOffRequests.some(

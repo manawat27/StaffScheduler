@@ -28,8 +28,11 @@ export class Availability {
   @Column({ name: "day_of_week" })
   day_of_week: number;
 
-  @Column({ name: "is_available", default: true })
-  is_available: boolean;
+  @Column({ name: "is_available_morning", default: true })
+  is_available_morning: boolean;
+
+  @Column({ name: "is_available_night", default: true })
+  is_available_night: boolean;
 
   @Column({ name: "who_created", nullable: true })
   who_created: string;

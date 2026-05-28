@@ -271,6 +271,7 @@ export default function ScheduleBuilderPage() {
   function getStaffName(profileId?: string) {
     if (!profileId) return "Unassigned"
     const p = staffProfiles.find((sp) => sp.id === profileId)
+    console.log(p)
     return p
       ? `Staff ${p.user_uuid.substring(0, 8)}`
       : profileId.substring(0, 8)

@@ -15,7 +15,10 @@ export class AvailabilityEntryDto {
   day_of_week: number;
 
   @IsBoolean()
-  is_available: boolean;
+  is_available_morning: boolean;
+
+  @IsBoolean()
+  is_available_night: boolean;
 }
 
 export class SetAvailabilityDto {

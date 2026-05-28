@@ -42,14 +42,16 @@ export class AvailabilityService {
       });
 
       if (existing) {
-        existing.is_available = entry.is_available;
+        existing.is_available_morning = entry.is_available_morning;
+        existing.is_available_night = entry.is_available_night;
         existing.who_updated = username;
         results.push(await this.repository.save(existing));
       } else {
         const newEntry = this.repository.create({
           staff_profile_id: staffProfileId,
           day_of_week: entry.day_of_week,
-          is_available: entry.is_available,
+          is_available_morning: entry.is_available_morning,
+          is_available_night: entry.is_available_night,
           who_created: username,
         });
         results.push(await this.repository.save(newEntry));

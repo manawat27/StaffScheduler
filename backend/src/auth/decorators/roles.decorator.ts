@@ -7,6 +7,7 @@ export enum AppRole {
   HOST = "host",
   SERVER = "server",
   EXPO = "expo",
+  BARTENDER = "bartender",
 }
 
 export const MANAGEMENT_ROLES = [
