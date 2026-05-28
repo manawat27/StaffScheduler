@@ -5,6 +5,7 @@ export class AppRoles {
   static Host = "host"
   static Server = "server"
   static Expo = "expo"
+  static Bartender = "bartender"
 
   static ManagementRoles = [
     AppRoles.Admin,

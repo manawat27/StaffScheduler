@@ -10,6 +10,7 @@ import {
 } from "typeorm";
 import { Position } from "../../position/entities/position.entity";
 import { Availability } from "../../availability/entities/availability.entity";
+import { AppUsers } from "../../app-users/entities/app-users.entity";
 
 @Entity("staff_profile")
 export class StaffProfile {
@@ -18,6 +19,10 @@ export class StaffProfile {
 
   @Column({ name: "user_uuid", unique: true })
   user_uuid: string;
+
+  @ManyToOne(() => AppUsers, { eager: false })
+  @JoinColumn({ name: "user_uuid", referencedColumnName: "uuid" })
+  app_users: AppUsers;
 
   @Column({ name: "position_id", nullable: true })
   position_id: string;

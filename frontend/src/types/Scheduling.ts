@@ -41,7 +41,8 @@ export interface Availability {
   id: string
   staff_profile_id: string
   day_of_week: number
-  is_available: boolean
+  is_available_morning: boolean
+  is_available_night: boolean
   who_created?: string
   when_created?: string
   who_updated?: string

@@ -22,7 +22,7 @@ export class StaffProfileService {
 
   async findAll() {
     return this.repository.find({
-      relations: ["position", "availability"],
+      relations: ["position", "availability", "app_users"],
       order: { priority: "DESC" },
     });
   }

@@ -271,9 +271,7 @@ export default function ScheduleBuilderPage() {
   function getStaffName(profileId?: string) {
     if (!profileId) return "Unassigned"
     const p = staffProfiles.find((sp) => sp.id === profileId)
-    return p
-      ? `Staff ${p.user_uuid.substring(0, 8)}`
-      : profileId.substring(0, 8)
+    return p ? `${p.app_users?.user_name}` : profileId.substring(0, 8)
   }
 
   if (loading) {
@@ -593,8 +591,8 @@ export default function ScheduleBuilderPage() {
               .filter((sp) => sp.is_active)
               .map((sp) => (
                 <MenuItem key={sp.id} value={sp.id}>
+                  {sp.app_users?.first_name} {sp.app_users?.last_name} —{" "}
                   {sp.position?.name || "No position"} — Priority {sp.priority}{" "}
-                  ({sp.user_uuid.substring(0, 8)})
                 </MenuItem>
               ))}
           </TextField>

@@ -46,7 +46,7 @@ const STATUS_COLORS: Record<string, "warning" | "success" | "error"> = {
 export default function AvailabilityPage() {
   const [profile, setProfile] = useState<StaffProfile | null>(null)
   const [availability, setAvailabilityState] = useState<
-    Record<number, boolean>
+    Record<number, { morning: boolean; night: boolean }>
   >({})
   const [timeOffs, setTimeOffs] = useState<TimeOffRequest[]>([])
   const [loading, setLoading] = useState(true)
@@ -70,10 +70,13 @@ export default function AvailabilityPage() {
       setProfile(prof)
       if (prof) {
         const avail = await getAvailability(prof.id)
-        const map: Record<number, boolean> = {}
+        const map: Record<number, { morning: boolean; night: boolean }> = {}
         for (const day of DAYS) {
           const entry = avail.find((a) => a.day_of_week === day.idx)
-          map[day.idx] = entry ? entry.is_available : true
+          map[day.idx] = {
+            morning: entry ? entry.is_available_morning : true,
+            night: entry ? entry.is_available_night : true,
+          }
         }
         setAvailabilityState(map)
 
@@ -93,7 +96,8 @@ export default function AvailabilityPage() {
     try {
       const entries = DAYS.map((d) => ({
         day_of_week: d.idx,
-        is_available: availability[d.idx] ?? true,
+        is_available_morning: availability[d.idx]?.morning ?? true,
+        is_available_night: availability[d.idx]?.night ?? true,
       }))
       await setAvailability(profile.id, entries)
       toast.success("Availability saved")
@@ -175,43 +179,85 @@ export default function AvailabilityPage() {
           Weekly Availability
         </Typography>
         <Typography variant="body2" color="text.secondary" className="mb-4">
-          Toggle the days you are available to work. This is your recurring
-          weekly schedule.
+          Toggle your availability for morning and night shifts on each day.
+          This is your recurring weekly schedule.
         </Typography>
         <Box className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
-          {DAYS.map((day) => (
-            <Paper
-              key={day.idx}
-              variant="outlined"
-              className={`p-4 text-center transition-colors ${
-                availability[day.idx]
-                  ? "bg-green-50 border-green-300"
-                  : "bg-red-50 border-red-300"
-              }`}
-            >
-              <Typography variant="subtitle2" className="font-semibold mb-2">
-                {day.label}
-              </Typography>
-              <Switch
-                checked={availability[day.idx] ?? true}
-                onChange={(_, checked) =>
-                  setAvailabilityState((prev) => ({
-                    ...prev,
-                    [day.idx]: checked,
-                  }))
-                }
-                color="success"
-              />
-              <Typography
-                variant="caption"
-                className={`block ${
-                  availability[day.idx] ? "text-green-700" : "text-red-700"
+          {DAYS.map((day) => {
+            const morning = availability[day.idx]?.morning ?? true
+            const night = availability[day.idx]?.night ?? true
+            const bothAvailable = morning && night
+            const noneAvailable = !morning && !night
+            return (
+              <Paper
+                key={day.idx}
+                variant="outlined"
+                className={`p-4 text-center transition-colors ${
+                  bothAvailable
+                    ? "bg-green-50 border-green-300"
+                    : noneAvailable
+                      ? "bg-red-50 border-red-300"
+                      : "bg-amber-50 border-amber-300"
                 }`}
               >
-                {availability[day.idx] ? "Available" : "Unavailable"}
-              </Typography>
-            </Paper>
-          ))}
+                <Typography variant="subtitle2" className="font-semibold mb-2">
+                  {day.label}
+                </Typography>
+
+                <Box className="flex items-center justify-between mb-1">
+                  <Typography variant="caption" className="text-xs">
+                    Morning
+                  </Typography>
+                  <Switch
+                    size="small"
+                    checked={morning}
+                    onChange={(_, checked) =>
+                      setAvailabilityState((prev) => ({
+                        ...prev,
+                        [day.idx]: { ...prev[day.idx], morning: checked },
+                      }))
+                    }
+                    color="success"
+                  />
+                </Box>
+                <Box className="flex items-center justify-between">
+                  <Typography variant="caption" className="text-xs">
+                    Night
+                  </Typography>
+                  <Switch
+                    size="small"
+                    checked={night}
+                    onChange={(_, checked) =>
+                      setAvailabilityState((prev) => ({
+                        ...prev,
+                        [day.idx]: { ...prev[day.idx], night: checked },
+                      }))
+                    }
+                    color="success"
+                  />
+                </Box>
+
+                <Typography
+                  variant="caption"
+                  className={`block mt-1 ${
+                    bothAvailable
+                      ? "text-green-700"
+                      : noneAvailable
+                        ? "text-red-700"
+                        : "text-amber-700"
+                  }`}
+                >
+                  {bothAvailable
+                    ? "Fully Available"
+                    : noneAvailable
+                      ? "Unavailable"
+                      : morning
+                        ? "Morning Only"
+                        : "Night Only"}
+                </Typography>
+              </Paper>
+            )
+          })}
         </Box>
         <Box className="mt-4 flex justify-end">
           <Button

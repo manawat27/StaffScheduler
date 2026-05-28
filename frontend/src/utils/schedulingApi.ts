@@ -58,7 +58,11 @@ export const getAvailability = (staffProfileId: string) =>
 
 export const setAvailability = (
   staffProfileId: string,
-  entries: { day_of_week: number; is_available: boolean }[],
+  entries: {
+    day_of_week: number
+    is_available_morning: boolean
+    is_available_night: boolean
+  }[],
 ) =>
   api
     .put<Availability[]>(`/availability/${staffProfileId}`, { entries })

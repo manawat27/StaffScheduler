@@ -62,6 +62,13 @@ VALUES
     CURRENT_TIMESTAMP,
     '2099-12-31 23:59:59',
     'system'
+  ),
+  (
+    'bartender',
+    'Bartender',
+    CURRENT_TIMESTAMP,
+    '2099-12-31 23:59:59',
+    'system'
   );
 
 CREATE TABLE
@@ -76,7 +83,7 @@ CREATE TABLE
     country VARCHAR(100),
     city VARCHAR(100),
     postal_code VARCHAR(20),
-    role VARCHAR(50) NOT NULL, -- role as defined in app_users_roles table 
+    role VARCHAR(50) NOT NULL, -- role as defined in app_users_roles table (e.g., admin, general_manager, front_of_house_manager, host, server, expo, bartender)
     enabled BOOLEAN DEFAULT TRUE,
     who_created VARCHAR(100),
     when_created TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

@@ -5,6 +5,7 @@ enum Roles {
   HOST = "host",
   SERVER = "server",
   EXPO = "expo",
+  BARTENDER = "bartender",
 }
 
 export default Roles
