@@ -22,6 +22,7 @@ export interface Position {
 }
 
 export interface StaffProfile {
+  app_users: any
   id: string
   user_uuid: string
   position_id?: string
