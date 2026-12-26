@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testExecutions version="1">
+  <file path="D:\Github\StaffScheduler\backend\src\app-users-roles\app-users-roles.controller.spec.ts">
+  </file>
+  <file path="D:\Github\StaffScheduler\backend\src\app.controller.spec.ts">
+  </file>
+  <file path="D:\Github\StaffScheduler\backend\src\app-users\app-users.controller.spec.ts">
+  </file>
+  <file path="D:\Github\StaffScheduler\backend\src\app-users-roles\app-users-roles.service.spec.ts">
+  </file>
+  <file path="D:\Github\StaffScheduler\backend\src\app-users\app-users.service.spec.ts">
+  </file>
+  <file path="D:\Github\StaffScheduler\backend\src\common\logger.config.spec.ts">
+    <testCase name="CustomLogger should be defined" duration="1"/>
+    <testCase name="CustomLogger should log a message" duration="7"/>
+  </file>
+</testExecutions>
