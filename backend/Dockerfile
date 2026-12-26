@@ -54,15 +54,11 @@ RUN groupadd --gid 1001 nodejs && \
 
 # Copy package files and install only production dependencies
 COPY package*.json ./
-RUN npm ci --only=production && \
-    npm install --os=linux --cpu=x64 sharp && \
+RUN npm ci --omit=dev && \
     npm cache clean --force
 
 # Copy built application from builder stage
 COPY --from=builder /app/dist ./dist
-
-# Copy database migrations
-COPY --from=builder /app/database ./database
 
 # Change ownership of the app directory and Flyway
 RUN chown -R nestjs:nodejs /app && \
