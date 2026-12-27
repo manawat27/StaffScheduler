@@ -1,4 +1,10 @@
-import { Injectable, NestInterceptor, ExecutionContext, CallHandler } from '@nestjs/common';
+import {
+  CallHandler,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+  NestInterceptor,
+} from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { getOrganizationConnection } from './connection.util';
 
@@ -8,9 +14,13 @@ export class ConnectionInterceptor implements NestInterceptor {
     const request = context.switchToHttp().getRequest();
     const user = request.user;
 
-    if (user?.organizationId) {
-      request.dbConnection = await getOrganizationConnection(user.organizationId);
+    if (!user?.organizationId) {
+      throw new ForbiddenException(
+        'An organization membership is required to access this resource',
+      );
     }
+
+    request.dbConnection = await getOrganizationConnection(user.organizationId);
 
     return next.handle();
   }

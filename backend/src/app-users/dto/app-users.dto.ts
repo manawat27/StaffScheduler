@@ -13,7 +13,7 @@ export class AppUserDto {
   country?: string;
   city?: string;
   postal_code?: string;
-  role: AppUsersRoles;
+  role: AppUsersRoles | string;
   enabled: boolean;
   avatar?: Buffer;
   who_created?: string;

@@ -17,12 +17,15 @@ import {
 } from "./interfaces/keycloak-types.interface";
 import { AxiosResponse } from "axios";
 import { AuthenticatedUser } from "../auth/jwt.strategy";
-import { AppUsersRoles } from "src/app-users-roles/entities/app-users-roles.entity";
 import { v4 as uuidv4 } from "uuid";
 
 @Injectable()
 export class KeycloakUserService {
   private readonly logger = new Logger(KeycloakUserService.name);
+  private readonly legacyRoleCodes = new Set([
+    "general_manager",
+    "front_of_house_manager",
+  ]);
 
   constructor(
     @Inject(forwardRef(() => AppUserService))
@@ -30,17 +33,90 @@ export class KeycloakUserService {
     private readonly keycloakConfig: KeycloakConfig,
   ) {}
 
+  private normalizeRoleCodes(roleInput: unknown): string[] {
+    if (!Array.isArray(roleInput)) {
+      return [];
+    }
+
+    const roleCodes = roleInput
+      .map((role) => {
+        if (typeof role === "string") {
+          return role.trim();
+        }
+
+        if (
+          role &&
+          typeof role === "object" &&
+          "code" in role &&
+          typeof (role as { code?: string }).code === "string"
+        ) {
+          return (role as { code: string }).code.trim();
+        }
+
+        return "";
+      })
+      .filter((roleCode): roleCode is string => !!roleCode);
+
+    return Array.from(new Set(roleCodes));
+  }
+
+  private extractRequestedRoleCodes(payload: {
+    role?: unknown;
+    roles?: unknown;
+  }): string[] {
+    const roleCodes = this.normalizeRoleCodes(payload.roles);
+
+    if (roleCodes.length > 0) {
+      return roleCodes;
+    }
+
+    if (typeof payload.role === "string" && payload.role.trim()) {
+      return [payload.role.trim()];
+    }
+
+    if (
+      payload.role &&
+      typeof payload.role === "object" &&
+      "code" in payload.role &&
+      typeof (payload.role as { code?: string }).code === "string" &&
+      (payload.role as { code: string }).code.trim()
+    ) {
+      return [(payload.role as { code: string }).code.trim()];
+    }
+
+    return [];
+  }
+
+  private ensureNoLegacyRoleCodes(roleCodes: string[]) {
+    const invalidRoleCodes = roleCodes.filter((roleCode) =>
+      this.legacyRoleCodes.has(roleCode),
+    );
+
+    if (invalidRoleCodes.length > 0) {
+      throw new BadRequestException(
+        `Legacy role code(s) are no longer supported: ${invalidRoleCodes.join(", ")}`,
+      );
+    }
+  }
+
   /**
    * Creates a new user in Keycloak and in the database
    * @param createKeycloakUserDto
    * @param authenticatedUser
    */
   async create(
-    createKeycloakUserDto: CreateKeycloakUserDto & { role: any; phone: string },
+    createKeycloakUserDto: CreateKeycloakUserDto,
     authenticatedUser: AuthenticatedUser,
   ): Promise<void> {
     try {
       const httpClient = await this.keycloakConfig.getHttpClient();
+      const requestedRoleCodes =
+        this.extractRequestedRoleCodes(createKeycloakUserDto);
+
+      if (requestedRoleCodes.length === 0) {
+        throw new BadRequestException("At least one role is required");
+      }
+      this.ensureNoLegacyRoleCodes(requestedRoleCodes);
 
       const userPayload: KeycloakUserRepresentation = {
         username: createKeycloakUserDto.user_name,
@@ -58,14 +134,17 @@ export class KeycloakUserService {
       const locationHeader = createUserResponse.headers.location;
       const userId = locationHeader.split("/").pop();
 
-      // Get roles from keycloak & assign specified realm role to user
-      const roleResponse = await httpClient.get(
-        `/roles/${createKeycloakUserDto.role}`,
+      // Get roles from keycloak & assign specified realm role(s) to user
+      const roleRepresentations = await Promise.all(
+        requestedRoleCodes.map(async (roleCode) => {
+          const roleResponse = await httpClient.get(`/roles/${roleCode}`);
+          return roleResponse.data;
+        }),
       );
-      const roleRepresentation = roleResponse.data;
-      await httpClient.post(`/users/${userId}/role-mappings/realm`, [
-        roleRepresentation,
-      ]);
+      await httpClient.post(
+        `/users/${userId}/role-mappings/realm`,
+        roleRepresentations,
+      );
 
       // Retrieve the created user with full details
       const userResponse: AxiosResponse<KeycloakUserRepresentation> =
@@ -98,10 +177,15 @@ export class KeycloakUserService {
         first_name: newUser.firstName,
         last_name: newUser.lastName,
         phone: createKeycloakUserDto.phone,
-        role: createKeycloakUserDto.role,
+        role: requestedRoleCodes[0],
         enabled: true,
         who_created: authenticatedUser.id,
       });
+      await this.appUserService.setUserRoles(
+        newUser.id,
+        requestedRoleCodes,
+        authenticatedUser.id,
+      );
       this.logger.log(`User created successfully: ${newUser.username}`);
     } catch (error) {
       this.logger.error("Failed to create user:", error);
@@ -123,9 +207,7 @@ export class KeycloakUserService {
    */
   async update(
     uuid: string,
-    updateKeycloakUserDto: UpdateKeycloakUserDto & {
-      role: AppUsersRoles;
-    },
+    updateKeycloakUserDto: UpdateKeycloakUserDto,
     who_updated: string,
   ) {
     try {
@@ -135,6 +217,7 @@ export class KeycloakUserService {
       const existingUserResponse: AxiosResponse<KeycloakUserRepresentation> =
         await httpClient.get(`/users/${uuid}`);
       const existingUser = existingUserResponse.data;
+      const existingAppUser = await this.appUserService.findOne(uuid);
 
       if (!existingUser) {
         throw new NotFoundException(`User with ID ${uuid} not found`);
@@ -208,22 +291,64 @@ export class KeycloakUserService {
         }
       }
 
-      // Update the user's role
-      const existingUserRoleMappings = await httpClient.get(
-        `/users/${uuid}/role-mappings`,
-      );
-      const existingUserRole = existingUserRoleMappings.data.realmMappings[0];
-      const roleResponse = await httpClient.get(
-        `/roles/${updateKeycloakUserDto.role.code}`,
-      );
-      const roleRepresentation = roleResponse.data;
-      if (existingUserRole.id !== roleRepresentation.id) {
-        await httpClient.delete(`/users/${uuid}/role-mappings/realm`, {
-          data: [existingUserRole],
-        });
-        await httpClient.post(`/users/${uuid}/role-mappings/realm`, [
-          roleRepresentation,
-        ]);
+      const requestedRoleCodes =
+        this.extractRequestedRoleCodes(updateKeycloakUserDto);
+      this.ensureNoLegacyRoleCodes(requestedRoleCodes);
+      const requestedSingleRoleCode =
+        requestedRoleCodes[0] ||
+        (typeof updateKeycloakUserDto.role === "string"
+          ? updateKeycloakUserDto.role
+          : existingAppUser?.role?.code);
+
+      if (!requestedSingleRoleCode) {
+        throw new BadRequestException(
+          "At least one role is required to update the user",
+        );
+      }
+
+      if (requestedRoleCodes.length > 0) {
+        // Update the user's role mappings
+        const existingUserRoleMappings = await httpClient.get(
+          `/users/${uuid}/role-mappings`,
+        );
+        const currentRealmMappings =
+          existingUserRoleMappings.data.realmMappings || [];
+        const currentRoleNames = new Set(
+          currentRealmMappings.map((mapping: { name: string }) => mapping.name),
+        );
+
+        const roleRepresentations = await Promise.all(
+          requestedRoleCodes.map(async (roleCode) => {
+            const roleResponse = await httpClient.get(`/roles/${roleCode}`);
+            return roleResponse.data;
+          }),
+        );
+
+        const requestedRoleNames = new Set(
+          roleRepresentations.map((roleRepresentation) => roleRepresentation.name),
+        );
+
+        const rolesToRemove = currentRealmMappings.filter(
+          (role: { name: string }) =>
+            !requestedRoleNames.has(role.name) &&
+            role.name !== "offline_access" &&
+            role.name !== "uma_authorization" &&
+            !role.name.startsWith("default-roles-"),
+        );
+
+        if (rolesToRemove.length > 0) {
+          await httpClient.delete(`/users/${uuid}/role-mappings/realm`, {
+            data: rolesToRemove,
+          });
+        }
+
+        const rolesToAdd = roleRepresentations.filter(
+          (roleRepresentation) => !currentRoleNames.has(roleRepresentation.name),
+        );
+
+        if (rolesToAdd.length > 0) {
+          await httpClient.post(`/users/${uuid}/role-mappings/realm`, rolesToAdd);
+        }
       }
 
       // Return updated user
@@ -250,7 +375,8 @@ export class KeycloakUserService {
           updateKeycloakUserDto.postal_code != ""
             ? updateKeycloakUserDto.postal_code
             : "",
-        role: updateKeycloakUserDto.role,
+        role:
+          requestedSingleRoleCode,
         enabled: updateKeycloakUserDto.enabled,
         who_updated: who_updated,
       });
@@ -267,12 +393,21 @@ export class KeycloakUserService {
           country: updateKeycloakUserDto.country,
           city: updateKeycloakUserDto.city,
           postal_code: updateKeycloakUserDto.postal_code,
-          role: updateKeycloakUserDto.role,
+          role:
+            requestedSingleRoleCode,
           enabled: updateKeycloakUserDto.enabled,
           who_created: who_updated,
         });
         this.logger.log(
           `User not found in DB, created: ${updatedUser.username}`,
+        );
+      }
+
+      if (requestedRoleCodes.length > 0) {
+        await this.appUserService.setUserRoles(
+          updatedUser.id,
+          requestedRoleCodes,
+          who_updated,
         );
       }
 

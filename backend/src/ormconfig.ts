@@ -1,6 +1,7 @@
 import { TypeOrmModuleOptions } from "@nestjs/typeorm";
 import { Organization } from "./organization/entities/organization.entity";
 import { AppUsers } from "./app-users/entities/app-users.entity";
+import { AppUserRoleAssignment } from "./app-users/entities/app-user-role-assignment.entity";
 import { AppUsersRoles } from "./app-users-roles/entities/app-users-roles.entity";
 import { Account } from "./account/entities/account.entity";
 import { AccountPlanType } from "./account-plan-type/entities/account-plan-type.entity";
@@ -24,6 +25,7 @@ const ormconfig: TypeOrmModuleOptions = {
   entities: [
     Organization,
     AppUsers,
+    AppUserRoleAssignment,
     AppUsersRoles,
     Account,
     AccountPlanType,

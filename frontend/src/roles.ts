@@ -1,7 +1,9 @@
 enum Roles {
   ADMIN = "admin",
-  GENERAL_MANAGER = "general_manager",
-  FOH_MANAGER = "front_of_house_manager",
+  FOH = "foh",
+  BOH = "boh",
+  FOH_MANAGER = "foh_manager",
+  BOH_MANAGER = "boh_manager",
   HOST = "host",
   SERVER = "server",
   EXPO = "expo",

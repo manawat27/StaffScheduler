@@ -2,6 +2,19 @@
 
 ## TODOs
 
+### Role Migration Rollout (FOH/BOH + Dynamic Roles)
+
+For environments upgrading to the new role model, apply changes in this order:
+
+1. **Run database migrations first** (including `V1.0.6__roles_overhaul_step1.sql`) so `app_user_roles` and new role metadata exist.
+2. **Update Keycloak roles** to the new manager role names:
+   - `foh_manager`
+   - `boh_manager`
+   - and main roles `foh`, `boh`, `admin`
+3. **Deploy backend/frontend** after Keycloak role updates.
+
+> Current strict cutover: legacy manager roles (`general_manager`, `front_of_house_manager`) are no longer accepted by the API.
+
 ### TODO: Configure Production Email (SMTP) for User Invitations
 
 Currently, user invitation emails are caught locally by **MailHog** (dev only). Before hosting this app in production, you need a real SMTP setup so that password-setup emails reach any recipient's inbox.

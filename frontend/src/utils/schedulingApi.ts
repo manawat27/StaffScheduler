@@ -267,6 +267,10 @@ export const updatePosition = (
 // ─── Users ──────────────────────────────────────────────
 
 export const getAppUsers = () => api.get<any[]>("/app-user").then((r) => r.data)
+export const getAppUserById = (uuid: string) =>
+  api.get<any>(`/app-user/${uuid}`).then((r) => r.data)
+export const updateAppUserRoles = (uuid: string, roles: string[]) =>
+  api.put(`/app-user/${uuid}/roles`, { roles }).then((r) => r.data)
 
 // ─── Roles ──────────────────────────────────────────────
 
@@ -275,6 +279,27 @@ export const getRoles = () =>
     .get<{ code: string; description: string }[]>("/app-user-role")
     .then((r) => r.data)
 
+export const getDynamicRoles = () =>
+  api
+    .get<{ code: string; description: string; role_scope: "FOH" | "BOH" }[]>(
+      "/app-user-role/dynamic",
+    )
+    .then((r) => r.data)
+
+export const createDynamicRole = (data: {
+  code: string
+  description: string
+  role_scope: "FOH" | "BOH"
+}) => api.post("/app-user-role/dynamic", data).then((r) => r.data)
+
+export const updateDynamicRole = (
+  code: string,
+  data: { description?: string; role_scope?: "FOH" | "BOH" },
+) => api.patch(`/app-user-role/dynamic/${code}`, data).then((r) => r.data)
+
+export const deleteDynamicRole = (code: string) =>
+  api.delete(`/app-user-role/dynamic/${code}`).then((r) => r.data)
+
 // ─── Invite User ────────────────────────────────────────
 
 export const inviteUser = (data: {
@@ -282,6 +307,7 @@ export const inviteUser = (data: {
   user_name: string
   first_name: string
   last_name: string
-  role: string
+  role?: string
+  roles?: string[]
   phone?: string
 }) => api.post("/keycloak-user", data).then((r) => r.data)

@@ -1,4 +1,5 @@
 import { AppUsersRoles } from "src/app-users-roles/entities/app-users-roles.entity";
+import { AppUserRoleAssignment } from "./app-user-role-assignment.entity";
 
 import {
   Column,
@@ -46,6 +47,12 @@ export class AppUsers {
   @ManyToOne(() => AppUsersRoles, (role) => role.roles)
   @JoinColumn({ name: "role", referencedColumnName: "code" })
   role: AppUsersRoles;
+
+  @OneToMany(
+    () => AppUserRoleAssignment,
+    (roleAssignment) => roleAssignment.user,
+  )
+  role_assignments: AppUserRoleAssignment[];
 
   @Column({ nullable: false, default: true })
   enabled: boolean;

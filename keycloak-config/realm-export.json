@@ -186,10 +186,16 @@
         "name": "admin"
       },
       {
-        "name": "general_manager"
+        "name": "foh"
       },
       {
-        "name": "front_of_house_manager"
+        "name": "boh"
+      },
+      {
+        "name": "foh_manager"
+      },
+      {
+        "name": "boh_manager"
       },
       {
         "name": "host"
@@ -269,7 +275,7 @@
         }
       ],
       "realmRoles": [
-        "general_manager"
+        "boh_manager"
       ]
     },
     {
@@ -347,7 +353,7 @@
         }
       ],
       "realmRoles": [
-        "front_of_house_manager"
+        "foh_manager"
       ]
     },
     {
@@ -399,7 +405,7 @@
         }
       ],
       "realmRoles": [
-        "front_of_house_manager"
+        "foh_manager"
       ]
     },
     {
@@ -477,7 +483,7 @@
         }
       ],
       "realmRoles": [
-        "general_manager"
+        "boh_manager"
       ]
     },
     {
@@ -1320,7 +1326,7 @@
             }
           ],
           "realmRoles": [
-            "general_manager"
+            "boh_manager"
           ]
         },
         {
@@ -1371,7 +1377,7 @@
             }
           ],
           "realmRoles": [
-            "front_of_house_manager"
+            "foh_manager"
           ]
         },
         {
@@ -1852,7 +1858,7 @@
             }
           ],
           "realmRoles": [
-            "front_of_house_manager"
+            "foh_manager"
           ]
         },
         {
@@ -1904,7 +1910,7 @@
             }
           ],
           "realmRoles": [
-            "general_manager"
+            "boh_manager"
           ]
         },
         {

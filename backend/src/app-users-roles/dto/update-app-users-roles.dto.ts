@@ -1,10 +1,13 @@
-import { PickType } from '@nestjs/swagger';
-import { AppUsersRolesDto } from './app-users-roles.dto';
+import { IsIn, IsOptional, IsString, MinLength } from "class-validator";
 
-export class UpdateAppUsersRolesDto extends PickType(AppUsersRolesDto, [
-  'code',
-  'description',
-  'effective_date',
-  'expiry_date',
-  'who_updated',
-] as const) {}
+export class UpdateAppUsersRolesDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  description?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(["FOH", "BOH"])
+  role_scope?: "FOH" | "BOH";
+}

@@ -1,7 +1,10 @@
 export class AppRoles {
   static Admin = "admin"
-  static GeneralManager = "general_manager"
-  static FohManager = "front_of_house_manager"
+  static Foh = "foh"
+  static Boh = "boh"
+  static FohManager = "foh_manager"
+  static BohManager = "boh_manager"
+
   static Host = "host"
   static Server = "server"
   static Expo = "expo"
@@ -9,13 +12,13 @@ export class AppRoles {
 
   static ManagementRoles = [
     AppRoles.Admin,
-    AppRoles.GeneralManager,
     AppRoles.FohManager,
+    AppRoles.BohManager,
   ]
 
   static TimeOffApproverRoles = [
-    AppRoles.GeneralManager,
-    AppRoles.FohManager,
     AppRoles.Admin,
+    AppRoles.FohManager,
+    AppRoles.BohManager,
   ]
 }

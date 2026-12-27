@@ -11,6 +11,7 @@ import AssignmentIcon from "@mui/icons-material/Assignment"
 import LogoutIcon from "@mui/icons-material/Logout"
 import CloseIcon from "@mui/icons-material/Close"
 import KeycloakService from "../../auth/keycloakService"
+import { AppRoles } from "../../types/AppRoles"
 
 const navLinkClass = (isActive: boolean, compact: boolean) =>
   `py-2.5 px-3 rounded-xl transition-all duration-200 flex items-center gap-3 text-sm font-medium
@@ -35,12 +36,7 @@ export default function SideBar({ onNavigate }: { onNavigate?: () => void }) {
 
   useEffect(() => {
     const userRoles = KeycloakService.getUserInfo()?.roles || []
-    const managementRoles = [
-      "admin",
-      "general_manager",
-      "front_of_house_manager",
-    ]
-    if (managementRoles.some((r) => userRoles.includes(r))) {
+    if (AppRoles.ManagementRoles.some((r) => userRoles.includes(r))) {
       setIsManager(true)
     }
   }, [])

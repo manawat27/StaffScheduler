@@ -1,3 +1,3 @@
 export const entityRelations = {
-  AppUser: ["role"],
+  AppUser: ["role", "role_assignments", "role_assignments.role"],
 };

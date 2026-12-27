@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import {
   Paper,
   Typography,
@@ -23,10 +23,12 @@ import {
   Tabs,
   Tab,
   Chip,
+  MenuItem,
 } from "@mui/material"
 import SettingsIcon from "@mui/icons-material/Settings"
 import EditIcon from "@mui/icons-material/Edit"
 import AddIcon from "@mui/icons-material/Add"
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline"
 import { toast } from "react-toastify"
 import {
   getShiftTypes,
@@ -35,12 +37,36 @@ import {
   getPositions,
   createPosition,
   updatePosition,
+  getRoles,
+  getDynamicRoles,
+  createDynamicRole,
+  updateDynamicRole,
+  deleteDynamicRole,
+  getAppUsers,
+  getAppUserById,
+  updateAppUserRoles,
 } from "../../utils/schedulingApi"
 import type { ShiftType, Position } from "../../types/Scheduling"
+
+interface AppRole {
+  code: string
+  description: string
+  role_scope?: "FOH" | "BOH" | null
+}
+
+interface AppUser {
+  uuid: string
+  first_name: string
+  last_name: string
+  email: string
+}
 
 export default function SettingsPage() {
   const [shiftTypes, setShiftTypes] = useState<ShiftType[]>([])
   const [positions, setPositions] = useState<Position[]>([])
+  const [allRoles, setAllRoles] = useState<AppRole[]>([])
+  const [dynamicRoles, setDynamicRoles] = useState<AppRole[]>([])
+  const [users, setUsers] = useState<AppUser[]>([])
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState(0)
 
@@ -63,20 +89,55 @@ export default function SettingsPage() {
     is_active: true,
   })
 
+  // Dynamic role modal
+  const [roleOpen, setRoleOpen] = useState(false)
+  const [editingRole, setEditingRole] = useState<AppRole | null>(null)
+  const [roleForm, setRoleForm] = useState({
+    code: "",
+    description: "",
+    role_scope: "FOH" as "FOH" | "BOH",
+  })
+
+  // User-role assignment
+  const [selectedUserUuid, setSelectedUserUuid] = useState("")
+  const [selectedUserRoles, setSelectedUserRoles] = useState<string[]>([])
+  const [loadingUserRoles, setLoadingUserRoles] = useState(false)
+  const [savingUserRoles, setSavingUserRoles] = useState(false)
+
   useEffect(() => {
     loadData()
   }, [])
 
+  const roleOptions = useMemo(
+    () => allRoles.sort((a, b) => a.description.localeCompare(b.description)),
+    [allRoles],
+  )
+
   async function loadData() {
     try {
-      const [st, pos] = await Promise.all([getShiftTypes(), getPositions()])
+      const [st, pos, roles, dynamic, appUsers] = await Promise.all([
+        getShiftTypes(),
+        getPositions(),
+        getRoles(),
+        getDynamicRoles(),
+        getAppUsers(),
+      ])
       setShiftTypes(st)
       setPositions(pos)
+      setAllRoles(roles)
+      setDynamicRoles(dynamic)
+      setUsers(appUsers)
     } catch {
       toast.error("Failed to load settings")
     } finally {
       setLoading(false)
     }
+  }
+
+  async function refreshRoles() {
+    const [roles, dynamic] = await Promise.all([getRoles(), getDynamicRoles()])
+    setAllRoles(roles)
+    setDynamicRoles(dynamic)
   }
 
   // ─── Shift Types ──────────────────────
@@ -157,6 +218,120 @@ export default function SettingsPage() {
     }
   }
 
+  // ─── Dynamic Roles ───────────────────
+  function openCreateRole() {
+    setEditingRole(null)
+    setRoleForm({
+      code: "",
+      description: "",
+      role_scope: "FOH",
+    })
+    setRoleOpen(true)
+  }
+
+  function openEditRole(role: AppRole) {
+    setEditingRole(role)
+    setRoleForm({
+      code: role.code,
+      description: role.description,
+      role_scope: role.role_scope === "BOH" ? "BOH" : "FOH",
+    })
+    setRoleOpen(true)
+  }
+
+  async function handleSaveRole() {
+    if (!roleForm.code || !roleForm.description) {
+      toast.error("Code and description are required")
+      return
+    }
+
+    try {
+      if (editingRole) {
+        await updateDynamicRole(editingRole.code, {
+          description: roleForm.description,
+          role_scope: roleForm.role_scope,
+        })
+        toast.success("Dynamic role updated")
+      } else {
+        await createDynamicRole({
+          code: roleForm.code,
+          description: roleForm.description,
+          role_scope: roleForm.role_scope,
+        })
+        toast.success("Dynamic role created")
+      }
+      await refreshRoles()
+      setRoleOpen(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to save role")
+    }
+  }
+
+  async function handleDeleteRole(code: string) {
+    const confirmed = window.confirm(
+      `Delete dynamic role '${code}'? This cannot be undone.`,
+    )
+    if (!confirmed) return
+
+    try {
+      await deleteDynamicRole(code)
+      toast.success("Dynamic role deleted")
+      await refreshRoles()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to delete role")
+    }
+  }
+
+  // ─── User Role Assignment ────────────
+  async function loadSelectedUserRoles(uuid: string) {
+    if (!uuid) {
+      setSelectedUserRoles([])
+      return
+    }
+
+    setLoadingUserRoles(true)
+    try {
+      const user = await getAppUserById(uuid)
+      const codes = (user.role_assignments || []).map(
+        (assignment: any) => assignment.role_code,
+      )
+      if (codes.length > 0) {
+        setSelectedUserRoles(codes)
+      } else if (user.role?.code) {
+        setSelectedUserRoles([user.role.code])
+      } else {
+        setSelectedUserRoles([])
+      }
+    } catch (err: any) {
+      setSelectedUserRoles([])
+      toast.error(err?.response?.data?.message || "Failed to load user roles")
+    } finally {
+      setLoadingUserRoles(false)
+    }
+  }
+
+  async function handleSaveUserRoles() {
+    if (!selectedUserUuid) {
+      toast.error("Please select a user")
+      return
+    }
+    if (selectedUserRoles.length === 0) {
+      toast.error("Please select at least one role")
+      return
+    }
+
+    setSavingUserRoles(true)
+    try {
+      await updateAppUserRoles(selectedUserUuid, selectedUserRoles)
+      toast.success("User roles updated")
+      await loadSelectedUserRoles(selectedUserUuid)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to update user roles")
+    } finally {
+      setSavingUserRoles(false)
+    }
+  }
+
   if (loading) {
     return (
       <Box className="flex justify-center items-center h-64">
@@ -177,9 +352,9 @@ export default function SettingsPage() {
       <Tabs value={tab} onChange={(_, v) => setTab(v)} className="mb-4">
         <Tab label={`Shift Types (${shiftTypes.length})`} />
         <Tab label={`Positions (${positions.length})`} />
+        <Tab label={`Roles (${dynamicRoles.length})`} />
       </Tabs>
 
-      {/* Tab 0: Shift Types */}
       {tab === 0 && (
         <>
           <Box className="flex justify-end mb-3">
@@ -246,7 +421,6 @@ export default function SettingsPage() {
         </>
       )}
 
-      {/* Tab 1: Positions */}
       {tab === 1 && (
         <>
           <Box className="flex justify-end mb-3">
@@ -309,7 +483,141 @@ export default function SettingsPage() {
         </>
       )}
 
-      {/* Shift Type Modal */}
+      {tab === 2 && (
+        <Box className="space-y-6">
+          <Paper className="p-4">
+            <Box className="flex justify-between items-center mb-3">
+              <Typography variant="h6">Dynamic FOH/BOH Roles</Typography>
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                onClick={openCreateRole}
+              >
+                New Dynamic Role
+              </Button>
+            </Box>
+            <TableContainer>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>
+                      <strong>Code</strong>
+                    </TableCell>
+                    <TableCell>
+                      <strong>Description</strong>
+                    </TableCell>
+                    <TableCell>
+                      <strong>Scope</strong>
+                    </TableCell>
+                    <TableCell align="right">
+                      <strong>Actions</strong>
+                    </TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {dynamicRoles.map((role) => (
+                    <TableRow key={role.code}>
+                      <TableCell>{role.code}</TableCell>
+                      <TableCell>{role.description}</TableCell>
+                      <TableCell>{role.role_scope || "—"}</TableCell>
+                      <TableCell align="right">
+                        <IconButton
+                          size="small"
+                          onClick={() => openEditRole(role)}
+                        >
+                          <EditIcon fontSize="small" />
+                        </IconButton>
+                        <IconButton
+                          size="small"
+                          color="error"
+                          onClick={() => handleDeleteRole(role.code)}
+                        >
+                          <DeleteOutlineIcon fontSize="small" />
+                        </IconButton>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {dynamicRoles.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={4} align="center">
+                        No dynamic roles configured
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </Paper>
+
+          <Paper className="p-4">
+            <Typography variant="h6" className="mb-3">
+              Assign Roles to User
+            </Typography>
+            <Box className="grid gap-3 md:grid-cols-2">
+              <TextField
+                select
+                label="User"
+                value={selectedUserUuid}
+                onChange={(e) => {
+                  const uuid = e.target.value
+                  setSelectedUserUuid(uuid)
+                  void loadSelectedUserRoles(uuid)
+                }}
+              >
+                {users
+                  .sort((a, b) =>
+                    `${a.first_name} ${a.last_name}`.localeCompare(
+                      `${b.first_name} ${b.last_name}`,
+                    ),
+                  )
+                  .map((u) => (
+                    <MenuItem key={u.uuid} value={u.uuid}>
+                      {u.first_name} {u.last_name} ({u.email})
+                    </MenuItem>
+                  ))}
+              </TextField>
+
+              <TextField
+                select
+                label="Roles"
+                value={selectedUserRoles}
+                SelectProps={{ multiple: true }}
+                onChange={(e) =>
+                  setSelectedUserRoles(
+                    typeof e.target.value === "string"
+                      ? e.target.value.split(",")
+                      : e.target.value,
+                  )
+                }
+                disabled={!selectedUserUuid || loadingUserRoles}
+              >
+                {roleOptions.map((role) => (
+                  <MenuItem key={role.code} value={role.code}>
+                    {role.description} ({role.code})
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Box>
+            <Box className="mt-3 flex justify-end">
+              <Button
+                variant="contained"
+                disabled={
+                  !selectedUserUuid || savingUserRoles || loadingUserRoles
+                }
+                onClick={handleSaveUserRoles}
+              >
+                {savingUserRoles ? "Saving..." : "Save User Roles"}
+              </Button>
+            </Box>
+            {loadingUserRoles && (
+              <Alert severity="info" className="mt-3">
+                Loading user roles...
+              </Alert>
+            )}
+          </Paper>
+        </Box>
+      )}
+
       <Dialog
         open={stOpen}
         onClose={() => setStOpen(false)}
@@ -369,7 +677,6 @@ export default function SettingsPage() {
         </DialogActions>
       </Dialog>
 
-      {/* Position Modal */}
       <Dialog
         open={posOpen}
         onClose={() => setPosOpen(false)}
@@ -419,6 +726,61 @@ export default function SettingsPage() {
           <Button onClick={() => setPosOpen(false)}>Cancel</Button>
           <Button variant="contained" onClick={handleSavePos}>
             {editingPos ? "Update" : "Create"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={roleOpen}
+        onClose={() => setRoleOpen(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>
+          {editingRole ? "Edit Dynamic Role" : "Create Dynamic Role"}
+        </DialogTitle>
+        <DialogContent>
+          <TextField
+            label="Code"
+            fullWidth
+            margin="normal"
+            value={roleForm.code}
+            disabled={!!editingRole}
+            onChange={(e) =>
+              setRoleForm((f) => ({ ...f, code: e.target.value }))
+            }
+            helperText="Lowercase code, e.g. prep_cook"
+          />
+          <TextField
+            label="Description"
+            fullWidth
+            margin="normal"
+            value={roleForm.description}
+            onChange={(e) =>
+              setRoleForm((f) => ({ ...f, description: e.target.value }))
+            }
+          />
+          <TextField
+            select
+            label="Scope"
+            fullWidth
+            margin="normal"
+            value={roleForm.role_scope}
+            onChange={(e) =>
+              setRoleForm((f) => ({
+                ...f,
+                role_scope: e.target.value as "FOH" | "BOH",
+              }))
+            }
+          >
+            <MenuItem value="FOH">FOH</MenuItem>
+            <MenuItem value="BOH">BOH</MenuItem>
+          </TextField>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setRoleOpen(false)}>Cancel</Button>
+          <Button variant="contained" onClick={handleSaveRole}>
+            {editingRole ? "Update" : "Create"}
           </Button>
         </DialogActions>
       </Dialog>

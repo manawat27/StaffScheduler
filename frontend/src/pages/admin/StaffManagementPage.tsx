@@ -92,7 +92,7 @@ export default function StaffManagementPage() {
     user_name: "",
     first_name: "",
     last_name: "",
-    role: "",
+    roles: [] as string[],
     phone: "",
   })
   const [inviting, setInviting] = useState(false)
@@ -216,7 +216,7 @@ export default function StaffManagementPage() {
       user_name: "",
       first_name: "",
       last_name: "",
-      role: "",
+      roles: [],
       phone: "",
     })
     try {
@@ -233,7 +233,7 @@ export default function StaffManagementPage() {
       !inviteForm.email ||
       !inviteForm.first_name ||
       !inviteForm.last_name ||
-      !inviteForm.role
+      inviteForm.roles.length === 0
     ) {
       toast.error("Please fill in all required fields")
       return
@@ -246,7 +246,8 @@ export default function StaffManagementPage() {
         user_name: userName,
         first_name: inviteForm.first_name,
         last_name: inviteForm.last_name,
-        role: inviteForm.role,
+        role: inviteForm.roles[0],
+        roles: inviteForm.roles,
         phone: inviteForm.phone || undefined,
       })
       toast.success(`Invitation sent to ${inviteForm.email}`)
@@ -670,12 +671,20 @@ export default function StaffManagementPage() {
           <TextField
             select
             label="Role"
+            helperText="Select one or more roles"
             fullWidth
             margin="normal"
             required
-            value={inviteForm.role}
+            value={inviteForm.roles}
+            SelectProps={{ multiple: true }}
             onChange={(e) =>
-              setInviteForm((f) => ({ ...f, role: e.target.value }))
+              setInviteForm((f) => ({
+                ...f,
+                roles:
+                  typeof e.target.value === "string"
+                    ? e.target.value.split(",")
+                    : e.target.value,
+              }))
             }
           >
             {roles.map((r) => (

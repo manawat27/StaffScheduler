@@ -4,18 +4,23 @@
 REALM_FILE="/opt/keycloak/data/import/realm-export.json"
 KEYCLOAK_CONF="/opt/keycloak/conf/keycloak.conf"
 
-# Safeguard: ensure file exists and is writable
-if [ -f "$REALM_FILE" ] && [ -w "$REALM_FILE" ]; then
+# Safeguard: only require a writable file when placeholders are present
+if [ ! -f "$REALM_FILE" ]; then
+  echo "[startup] ERROR: Realm file is missing: $REALM_FILE" >&2
+  exit 1
+elif grep -qE 'KC_SMTP_SERVER_USER|KC_SMTP_SERVER_PASSWORD|KC_SSL_REQUIRED' "$REALM_FILE"; then
+  if [ ! -w "$REALM_FILE" ]; then
+    echo "[startup] ERROR: Realm file contains placeholders but is not writable: $REALM_FILE" >&2
+    exit 1
+  fi
+
   echo "[startup] Replacing AWS placeholders in realm file" >&2
   sed -i "s/KC_SMTP_SERVER_USER/$KC_SMTP_SERVER_USER/g" "$REALM_FILE"
   sed -i "s/KC_SMTP_SERVER_PASSWORD/$KC_SMTP_SERVER_PASSWORD/g" "$REALM_FILE"
   sed -i "s/KC_SSL_REQUIRED/$KC_SSL_REQUIRED/g" "$REALM_FILE"
   echo "[startup] Placeholder replacement completed" >&2
 else
-  echo "[startup] WARNING: Cannot modify realm file - file missing or not writable" >&2
-  echo "[startup] REALM_FILE: $REALM_FILE" >&2
-  echo "[startup] File exists: $([ -f "$REALM_FILE" ] && echo 'yes' || echo 'no')" >&2
-  echo "[startup] File writable: $([ -w "$REALM_FILE" ] && echo 'yes' || echo 'no')" >&2
+  echo "[startup] Realm file has no placeholders to replace" >&2
 fi
 
 # Append / update DB configuration dynamically if env vars provided

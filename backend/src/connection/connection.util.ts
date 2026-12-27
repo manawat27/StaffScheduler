@@ -5,6 +5,10 @@ import config from '../ormconfig';
 const dataSourceCache = new Map<string, DataSource>();
 
 export async function getOrganizationConnection(organizationId: string): Promise<DataSource> {
+  if (!/^[0-9a-fA-F-]{36}$/.test(organizationId)) {
+    throw new Error(`Invalid organization ID: ${organizationId}`);
+  }
+
   const connectionName = `org_${organizationId}`;
 
   if (dataSourceCache.has(connectionName)) {

@@ -21,10 +21,13 @@ import { User } from "src/auth/decorators/user.decorator";
 import { AuthenticatedUser } from "src/auth/jwt.strategy";
 import { ConnectionInterceptor } from "src/connection/connection.interceptor";
 import { AppUserDto } from "./dto/app-users.dto";
+import { UpdateAppUserRolesDto } from "./dto/update-app-user-roles.dto";
+import { Roles, MANAGEMENT_ROLES } from "src/auth/decorators/roles.decorator";
+import { RolesGuard } from "src/auth/roles.guard";
 //
 @UseInterceptors(ConnectionInterceptor)
 @Controller("app-user")
-@UseGuards(AuthGuard("jwt"))
+@UseGuards(AuthGuard("jwt"), RolesGuard)
 export class AppUserController {
   constructor(private readonly appUserService: AppUserService) {}
 
@@ -56,5 +59,15 @@ export class AppUserController {
   @Patch(":uuid")
   enable(@Param("uuid") uuid: string, @User() user: AuthenticatedUser) {
     return this.appUserService.enable(uuid, user.id);
+  }
+
+  @Put(":uuid/roles")
+  @Roles(...MANAGEMENT_ROLES)
+  updateUserRoles(
+    @Param("uuid") uuid: string,
+    @Body() dto: UpdateAppUserRolesDto,
+    @User() user: AuthenticatedUser,
+  ) {
+    return this.appUserService.setUserRoles(uuid, dto.roles, user.id);
   }
 }

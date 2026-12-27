@@ -2,8 +2,10 @@ import { SetMetadata } from "@nestjs/common";
 
 export enum AppRole {
   ADMIN = "admin",
-  GENERAL_MANAGER = "general_manager",
-  FOH_MANAGER = "front_of_house_manager",
+  FOH = "foh",
+  BOH = "boh",
+  FOH_MANAGER = "foh_manager",
+  BOH_MANAGER = "boh_manager",
   HOST = "host",
   SERVER = "server",
   EXPO = "expo",
@@ -12,14 +14,14 @@ export enum AppRole {
 
 export const MANAGEMENT_ROLES = [
   AppRole.ADMIN,
-  AppRole.GENERAL_MANAGER,
   AppRole.FOH_MANAGER,
+  AppRole.BOH_MANAGER,
 ];
 
 export const TIME_OFF_APPROVER_ROLES = [
   AppRole.ADMIN,
-  AppRole.GENERAL_MANAGER,
   AppRole.FOH_MANAGER,
+  AppRole.BOH_MANAGER,
 ];
 
 export const ROLES_KEY = "roles";

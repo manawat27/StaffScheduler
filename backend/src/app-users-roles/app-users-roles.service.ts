@@ -1,8 +1,16 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { DataSource, Repository } from 'typeorm';
-import { AppUsersRoles } from './entities/app-users-roles.entity';
-import { Request } from 'express';
-import { REQUEST } from '@nestjs/core';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { DataSource, Not, Repository } from "typeorm";
+import { AppUsersRoles } from "./entities/app-users-roles.entity";
+import { Request } from "express";
+import { REQUEST } from "@nestjs/core";
+import { CreateAppUsersRolesDto } from "./dto/create-app-users-roles.dto";
+import { UpdateAppUsersRolesDto } from "./dto/update-app-users-roles.dto";
+import { AppUserRoleAssignment } from "src/app-users/entities/app-user-role-assignment.entity";
 
 @Injectable()
 export class AppUsersRolesService {
@@ -16,15 +24,99 @@ export class AppUsersRolesService {
     return connection.getRepository(AppUsersRoles);
   }
 
+  private get appUserRolesRepository(): Repository<AppUserRoleAssignment> {
+    const connection = this.request.dbConnection as DataSource;
+    if (!connection) {
+      throw new Error("Database connection not set on request");
+    }
+    return connection.getRepository(AppUserRoleAssignment);
+  }
+
   findAll() {
-    return this.appUsersRolesRepository.find();
+    return this.appUsersRolesRepository.find({
+      where: { role_type: Not("LEGACY") },
+      order: { role_type: "ASC", role_scope: "ASC", code: "ASC" },
+    });
+  }
+
+  findDynamicRoles() {
+    return this.appUsersRolesRepository.find({
+      where: { role_type: "SUB" },
+      order: { role_scope: "ASC", code: "ASC" },
+    });
   }
 
   async findByCode(code: string): Promise<AppUsersRoles> {
-    return await this.appUsersRolesRepository.findOne({
+    return this.appUsersRolesRepository.findOne({
       where: {
         code,
       },
     });
+  }
+
+  async createDynamicRole(dto: CreateAppUsersRolesDto, whoCreated: string) {
+    const code = dto.code.trim().toLowerCase();
+
+    const existing = await this.findByCode(code);
+    if (existing) {
+      throw new BadRequestException(`Role code '${code}' already exists`);
+    }
+
+    const role = this.appUsersRolesRepository.create({
+      code,
+      description: dto.description.trim(),
+      role_type: "SUB",
+      role_scope: dto.role_scope,
+      is_system: false,
+      effective_date: new Date(),
+      expiry_date: new Date("2099-12-31T23:59:59Z"),
+      who_created: whoCreated,
+      who_updated: whoCreated,
+    });
+
+    return this.appUsersRolesRepository.save(role);
+  }
+
+  async updateDynamicRole(
+    code: string,
+    dto: UpdateAppUsersRolesDto,
+    whoUpdated: string,
+  ) {
+    const role = await this.findByCode(code);
+    if (!role) {
+      throw new NotFoundException(`Role '${code}' not found`);
+    }
+    if (role.role_type !== "SUB") {
+      throw new BadRequestException("Only dynamic sub-roles can be updated");
+    }
+
+    role.description = dto.description?.trim() || role.description;
+    role.role_scope = dto.role_scope || role.role_scope;
+    role.who_updated = whoUpdated;
+    return this.appUsersRolesRepository.save(role);
+  }
+
+  async deleteDynamicRole(code: string) {
+    const role = await this.findByCode(code);
+    if (!role) {
+      throw new NotFoundException(`Role '${code}' not found`);
+    }
+    if (role.role_type !== "SUB") {
+      throw new BadRequestException("Only dynamic sub-roles can be deleted");
+    }
+    if (role.is_system) {
+      throw new BadRequestException("System roles cannot be deleted");
+    }
+
+    const assignmentCount = await this.appUserRolesRepository.count({
+      where: { role_code: code },
+    });
+    if (assignmentCount > 0) {
+      throw new BadRequestException(
+        "Cannot delete role while it is assigned to users",
+      );
+    }
+
+    await this.appUsersRolesRepository.delete({ code });
   }
 }

@@ -53,7 +53,8 @@ export default function EditUserInfo({
         email,
         phone,
         date_of_birth: dateOfBirth,
-        role: { code: roles[0] ?? "" },
+        role: roles[0] ?? "",
+        roles,
         country,
         city,
         postal_code: postalCode,
@@ -150,7 +151,7 @@ export default function EditUserInfo({
               <Grid size={12}>
                 <label className="text-sm text-gray-600">User Role</label>
                 {KeycloakService.getUserRoles().some(
-                  (r) => r === AppRoles.Admin || r === AppRoles.Manager,
+                  (r) => AppRoles.ManagementRoles.includes(r),
                 ) ? (
                   <Select<string[]>
                     label="User Role"
@@ -159,11 +160,13 @@ export default function EditUserInfo({
                     onChange={handleRolesChange}
                     className="w-full"
                   >
-                    {Object.entries(AppRoles).map(([key, value]) => (
-                      <MenuItem key={value} value={value}>
-                        {key}
-                      </MenuItem>
-                    ))}
+                    {Object.entries(AppRoles)
+                      .filter(([, value]) => typeof value === "string")
+                      .map(([key, value]) => (
+                        <MenuItem key={value} value={value}>
+                          {key}
+                        </MenuItem>
+                      ))}
                   </Select>
                 ) : (
                   <input
