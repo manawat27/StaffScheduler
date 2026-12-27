@@ -92,6 +92,7 @@ services:
     environment:
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8080
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/scheduler
       KC_DB_USERNAME: schdusr
@@ -114,31 +115,45 @@ services:
     networks:
       - app-network
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080"]
+      test: ["CMD-SHELL", "bash -c ': > /dev/tcp/127.0.0.1/8080'"]
       interval: 30s
       timeout: 10s
       retries: 5
 
   backend:
     container_name: backend
-    # entrypoint: sh -c "npm i && npm run start:dev"
     build:
       context: ./backend
       dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      flyway:
+        condition: service_completed_successfully
+      flyway2:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
     environment:
       NODE_ENV: development
-      ENVIRONMENT: local
+      ENVIRONMENT: development
       POSTGRES_HOST: postgres
       POSTGRES_USER: schdusr
       POSTGRES_PASSWORD: password
       POSTGRES_DATABASE: scheduler
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: scheduler
+      DB_USER: schdusr
+      DB_PASSWORD: password
       KEYCLOAK_CLIENT_ID: staff-scheduler
       KEYCLOAK_BASE_URL: http://keycloak:8080
       KEYCLOAK_REALM: staff-scheduler
+      JWT_ISSUER: http://localhost:8080/realms/staff-scheduler
+      JWKS_URI: http://keycloak:8080/realms/staff-scheduler/protocol/openid-connect/certs
       KEYCLOAK_ADMIN_USERNAME: admin
       KEYCLOAK_ADMIN_PASSWORD: admin
-      FRONTEND_URL: http://localhost:5173
-    # image: node:22
+      FRONTEND_URL: http://localhost:3000
     ports: ["3001:3000"]
     healthcheck:
       test:
@@ -153,22 +168,35 @@ services:
     working_dir: "/app"
     volumes:
       - ./backend/data:/app/data
+      - ./migrations/sql:/app/migrations:ro
     networks:
       - app-network
 
   frontend:
     container_name: frontend
-    entrypoint: sh -c "npm ci && npm run dev"
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
     environment:
       BACKEND_URL: http://backend:3000
+      VITE_API_BASE_URL: /api
+      VITE_KEYCLOAK_URL: http://localhost:8080
+      VITE_KEYCLOAK_REALM: staff-scheduler
+      VITE_KEYCLOAK_CLIENT_ID: staff-scheduler
+      LOG_LEVEL: info
       PORT: 3000
       NODE_ENV: development
-    image: node:22
     ports: ["3000:3000"]
-    volumes: ["./frontend:/app", "/app/node_modules"]
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000"]
-    working_dir: "/app"
+      test:
+        [
+          "CMD",
+          "wget",
+          "--quiet",
+          "--tries=1",
+          "--spider",
+          "http://localhost:3000",
+        ]
     depends_on:
       backend:
         condition: service_healthy

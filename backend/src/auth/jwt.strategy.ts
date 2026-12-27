@@ -38,17 +38,13 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private configService: ConfigService,
     private readonly accountService: AccountService,
   ) {
-    const keycloakClientId =
-      process.env.KEYCLOAK_CLIENT_ID || "staff-scheduler";
     const keycloakRealm = process.env.KEYCLOAK_REALM || "staff-scheduler";
+    const keycloakBaseUrl =
+      process.env.KEYCLOAK_BASE_URL || "http://localhost:8080";
     const jwtIssuer =
-      process.env.ENVIRONMENT === "local"
-        ? `http://localhost:8080/realms/${keycloakRealm}`
-        : process.env.JWT_ISSUER;
+      process.env.JWT_ISSUER || `${keycloakBaseUrl}/realms/${keycloakRealm}`;
     const jwksUri =
-      process.env.ENVIRONMENT === "local"
-        ? `http://localhost:8080/realms/${keycloakRealm}/protocol/openid-connect/certs`
-        : process.env.JWKS_URI;
+      process.env.JWKS_URI || `${jwtIssuer}/protocol/openid-connect/certs`;
 
     super({
       secretOrKeyProvider: passportJwtSecret({
