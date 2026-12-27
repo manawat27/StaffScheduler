@@ -5,7 +5,6 @@ import { ToastContainer } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import KeycloakService from "./auth/keycloakService"
 import DashboardPage from "./pages/DashboardPage"
-import AvailabilityPage from "./pages/AvailabilityPage"
 import SchedulePage from "./pages/SchedulePage"
 import ShiftPoolPage from "./pages/ShiftPoolPage"
 import StaffManagementPage from "./pages/admin/StaffManagementPage"
@@ -24,7 +23,10 @@ export default function App() {
           <Route path="">
             <Route index element={<DashboardPage />} />
             <Route path="account" element={<AccountPage />} />
-            <Route path="availability" element={<AvailabilityPage />} />
+            <Route
+              path="availability"
+              element={<Navigate to="/account" replace />}
+            />
             <Route path="schedule" element={<SchedulePage />} />
             <Route path="shift-pool" element={<ShiftPoolPage />} />
             <Route path="admin/staff" element={<StaffManagementPage />} />

@@ -10,9 +10,14 @@ import {
   CircularProgress,
   Alert,
   Divider,
+  Accordion,
+  AccordionSummary,
+  AccordionDetails,
 } from "@mui/material"
 import EventAvailableIcon from "@mui/icons-material/EventAvailable"
 import AddIcon from "@mui/icons-material/Add"
+import RemoveIcon from "@mui/icons-material/Remove"
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore"
 import { toast } from "react-toastify"
 import {
   getMyStaffProfile,
@@ -160,13 +165,6 @@ export default function AvailabilityPage() {
 
   return (
     <div>
-      <Box className="flex items-center gap-2 mb-4 sm:mb-6">
-        <EventAvailableIcon color="primary" fontSize="large" />
-        <Typography variant="h5" className="font-bold text-lg sm:text-2xl">
-          Availability
-        </Typography>
-      </Box>
-
       {error && (
         <Alert severity="error" className="mb-4">
           {error}
@@ -174,194 +172,222 @@ export default function AvailabilityPage() {
       )}
 
       {/* Weekly Availability Grid */}
-      <Paper elevation={1} className="p-6 mb-6">
-        <Typography variant="h6" className="font-semibold mb-4">
-          Weekly Availability
-        </Typography>
-        <Typography variant="body2" color="text.secondary" className="mb-4">
-          Toggle your availability for morning and night shifts on each day.
-          This is your recurring weekly schedule.
-        </Typography>
-        <Box className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
-          {DAYS.map((day) => {
-            const morning = availability[day.idx]?.morning ?? true
-            const night = availability[day.idx]?.night ?? true
-            const bothAvailable = morning && night
-            const noneAvailable = !morning && !night
-            return (
-              <Paper
-                key={day.idx}
-                variant="outlined"
-                className={`p-4 text-center transition-colors ${
-                  bothAvailable
-                    ? "bg-green-50 border-green-300"
-                    : noneAvailable
-                      ? "bg-red-50 border-red-300"
-                      : "bg-amber-50 border-amber-300"
-                }`}
-              >
-                <Typography variant="subtitle2" className="font-semibold mb-2">
-                  {day.label}
-                </Typography>
-
-                <Box className="flex items-center justify-between mb-1">
-                  <Typography variant="caption" className="text-xs">
-                    Morning
-                  </Typography>
-                  <Switch
-                    size="small"
-                    checked={morning}
-                    onChange={(_, checked) =>
-                      setAvailabilityState((prev) => ({
-                        ...prev,
-                        [day.idx]: { ...prev[day.idx], morning: checked },
-                      }))
-                    }
-                    color="success"
-                  />
-                </Box>
-                <Box className="flex items-center justify-between">
-                  <Typography variant="caption" className="text-xs">
-                    Night
-                  </Typography>
-                  <Switch
-                    size="small"
-                    checked={night}
-                    onChange={(_, checked) =>
-                      setAvailabilityState((prev) => ({
-                        ...prev,
-                        [day.idx]: { ...prev[day.idx], night: checked },
-                      }))
-                    }
-                    color="success"
-                  />
-                </Box>
-
-                <Typography
-                  variant="caption"
-                  className={`block mt-1 ${
+      <Accordion
+        defaultExpanded
+        disableGutters
+        elevation={1}
+        className="mb-4 border border-slate-200 rounded-lg overflow-hidden"
+      >
+        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+          <Typography variant="h6" className="font-semibold">
+            Weekly Availability
+          </Typography>
+        </AccordionSummary>
+        <AccordionDetails>
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            className="mb-4 pb-2"
+          >
+            Toggle your availability for morning and night shifts on each day.
+            This is your recurring weekly schedule.
+          </Typography>
+          <Box className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
+            {DAYS.map((day) => {
+              const morning = availability[day.idx]?.morning ?? true
+              const night = availability[day.idx]?.night ?? true
+              const bothAvailable = morning && night
+              const noneAvailable = !morning && !night
+              return (
+                <Paper
+                  key={day.idx}
+                  variant="outlined"
+                  className={`p-4 text-center transition-colors ${
                     bothAvailable
-                      ? "text-green-700"
+                      ? "bg-green-50 border-green-300"
                       : noneAvailable
-                        ? "text-red-700"
-                        : "text-amber-700"
+                        ? "bg-red-50 border-red-300"
+                        : "bg-amber-50 border-amber-300"
                   }`}
                 >
-                  {bothAvailable
-                    ? "Fully Available"
-                    : noneAvailable
-                      ? "Unavailable"
-                      : morning
-                        ? "Morning Only"
-                        : "Night Only"}
-                </Typography>
-              </Paper>
-            )
-          })}
-        </Box>
-        <Box className="mt-4 flex justify-end">
-          <Button
-            variant="contained"
-            onClick={handleSaveAvailability}
-            disabled={saving}
-          >
-            {saving ? "Saving..." : "Save Availability"}
-          </Button>
-        </Box>
-      </Paper>
+                  <Typography
+                    variant="subtitle2"
+                    className="font-semibold mb-2"
+                  >
+                    {day.label}
+                  </Typography>
+
+                  <Box className="flex items-center justify-between mb-1">
+                    <Typography variant="caption" className="text-xs">
+                      Morning
+                    </Typography>
+                    <Switch
+                      size="small"
+                      checked={morning}
+                      onChange={(_, checked) =>
+                        setAvailabilityState((prev) => ({
+                          ...prev,
+                          [day.idx]: { ...prev[day.idx], morning: checked },
+                        }))
+                      }
+                      color="success"
+                    />
+                  </Box>
+                  <Box className="flex items-center justify-between">
+                    <Typography variant="caption" className="text-xs">
+                      Night
+                    </Typography>
+                    <Switch
+                      size="small"
+                      checked={night}
+                      onChange={(_, checked) =>
+                        setAvailabilityState((prev) => ({
+                          ...prev,
+                          [day.idx]: { ...prev[day.idx], night: checked },
+                        }))
+                      }
+                      color="success"
+                    />
+                  </Box>
+
+                  <Typography
+                    variant="caption"
+                    className={`block mt-1 ${
+                      bothAvailable
+                        ? "text-green-700"
+                        : noneAvailable
+                          ? "text-red-700"
+                          : "text-amber-700"
+                    }`}
+                  >
+                    {bothAvailable
+                      ? "Fully Available"
+                      : noneAvailable
+                        ? "Unavailable"
+                        : morning
+                          ? "Morning Only"
+                          : "Night Only"}
+                  </Typography>
+                </Paper>
+              )
+            })}
+          </Box>
+          <Box className="mt-4 flex justify-end">
+            <Button
+              variant="contained"
+              onClick={handleSaveAvailability}
+              disabled={saving}
+            >
+              {saving ? "Saving..." : "Save Availability"}
+            </Button>
+          </Box>
+        </AccordionDetails>
+      </Accordion>
 
       {/* Time Off Requests */}
-      <Paper elevation={1} className="p-6">
-        <Box className="flex items-center justify-between mb-4">
+      <Accordion
+        defaultExpanded
+        disableGutters
+        elevation={1}
+        className="mb-4 border border-slate-200 rounded-lg overflow-hidden"
+      >
+        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
           <Typography variant="h6" className="font-semibold">
             Time Off Requests
           </Typography>
-          <Button
-            variant="outlined"
-            startIcon={<AddIcon />}
-            onClick={() => setShowForm(!showForm)}
-          >
-            {showForm ? "Cancel" : "Request Time Off"}
-          </Button>
-        </Box>
-
-        {showForm && (
-          <>
-            <Paper variant="outlined" className="p-4 mb-4 bg-gray-50">
-              <Box className="flex flex-wrap gap-4 items-end">
-                <TextField
-                  label="Start Date"
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  slotProps={{ inputLabel: { shrink: true } }}
-                  size="small"
-                />
-                <TextField
-                  label="End Date"
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  slotProps={{ inputLabel: { shrink: true } }}
-                  size="small"
-                />
-                <TextField
-                  label="Reason (optional)"
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  size="small"
-                  className="flex-1"
-                />
-                <Button
-                  variant="contained"
-                  onClick={handleSubmitTimeOff}
-                  disabled={submitting || !startDate || !endDate}
-                >
-                  {submitting ? "Submitting..." : "Submit"}
-                </Button>
-              </Box>
-            </Paper>
-            <Divider className="mb-4" />
-          </>
-        )}
-
-        {timeOffs.length === 0 ? (
-          <Alert severity="info">No time-off requests yet.</Alert>
-        ) : (
-          <Box className="space-y-2">
-            {timeOffs.map((tor) => (
-              <Paper
-                key={tor.id}
-                variant="outlined"
-                className="p-3 flex items-center justify-between"
-              >
-                <Box>
-                  <Typography variant="body2" className="font-medium">
-                    {new Date(
-                      tor.start_date + "T00:00:00",
-                    ).toLocaleDateString()}{" "}
-                    –{" "}
-                    {new Date(tor.end_date + "T00:00:00").toLocaleDateString()}
-                  </Typography>
-                  {tor.reason && (
-                    <Typography variant="caption" color="text.secondary">
-                      {tor.reason}
-                    </Typography>
-                  )}
-                </Box>
-                <Chip
-                  label={
-                    tor.status.charAt(0).toUpperCase() + tor.status.slice(1)
-                  }
-                  color={STATUS_COLORS[tor.status]}
-                  size="small"
-                  variant="outlined"
-                />
-              </Paper>
-            ))}
+        </AccordionSummary>
+        <AccordionDetails>
+          <Box className="flex justify-end mb-4">
+            <Button
+              variant="outlined"
+              color={showForm ? "error" : "primary"}
+              startIcon={showForm ? <RemoveIcon /> : <AddIcon />}
+              onClick={() => setShowForm(!showForm)}
+            >
+              {showForm ? "Cancel" : "Request Time Off"}
+            </Button>
           </Box>
-        )}
-      </Paper>
+
+          {showForm && (
+            <>
+              <Paper variant="outlined" className="p-4 mb-4 bg-gray-50">
+                <Box className="flex flex-wrap gap-4 items-end">
+                  <TextField
+                    label="Start Date"
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    slotProps={{ inputLabel: { shrink: true } }}
+                    size="small"
+                  />
+                  <TextField
+                    label="End Date"
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    slotProps={{ inputLabel: { shrink: true } }}
+                    size="small"
+                  />
+                  <TextField
+                    label="Reason (optional)"
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    size="small"
+                    className="flex-1"
+                  />
+                  <Button
+                    variant="contained"
+                    onClick={handleSubmitTimeOff}
+                    disabled={submitting || !startDate || !endDate}
+                  >
+                    {submitting ? "Submitting..." : "Submit"}
+                  </Button>
+                </Box>
+              </Paper>
+              <Divider className="mb-4" />
+            </>
+          )}
+
+          {timeOffs.length === 0 ? (
+            <Alert severity="info">No time-off requests yet.</Alert>
+          ) : (
+            <Box className="space-y-2">
+              {timeOffs.map((tor) => (
+                <Paper
+                  key={tor.id}
+                  variant="outlined"
+                  className="p-3 flex items-center justify-between"
+                >
+                  <Box>
+                    <Typography variant="body2" className="font-medium">
+                      {new Date(
+                        tor.start_date + "T00:00:00",
+                      ).toLocaleDateString()}{" "}
+                      –{" "}
+                      {new Date(
+                        tor.end_date + "T00:00:00",
+                      ).toLocaleDateString()}
+                    </Typography>
+                    {tor.reason && (
+                      <Typography variant="caption" color="text.secondary">
+                        {tor.reason}
+                      </Typography>
+                    )}
+                  </Box>
+                  <Chip
+                    label={
+                      tor.status.charAt(0).toUpperCase() + tor.status.slice(1)
+                    }
+                    color={STATUS_COLORS[tor.status]}
+                    size="small"
+                    variant="outlined"
+                  />
+                </Paper>
+              ))}
+            </Box>
+          )}
+        </AccordionDetails>
+      </Accordion>
     </div>
   )
 }
