@@ -154,12 +154,3 @@ CREATE TABLE IF NOT EXISTS staffing_requirement (
 );
 
 COMMENT ON TABLE staffing_requirement IS 'Defines how many staff of each position are needed per shift type. Used by auto-scheduler.';
-
--- ============================================================
--- Seed data: Default shift types
--- ============================================================
-INSERT INTO shift_type (name, start_time, end_time, who_created)
-VALUES
-    ('Morning', '06:00:00', '14:00:00', 'system'),
-    ('Evening', '14:00:00', '22:00:00', 'system')
-ON CONFLICT DO NOTHING;

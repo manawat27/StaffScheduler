@@ -2,10 +2,8 @@ import { useState, useEffect } from "react"
 import { NavLink } from "react-router-dom"
 import MenuIcon from "@mui/icons-material/Menu"
 import GroupsIcon from "@mui/icons-material/Groups"
-import PersonIcon from "@mui/icons-material/Person"
 import DashboardIcon from "@mui/icons-material/Dashboard"
 import CalendarMonthIcon from "@mui/icons-material/CalendarMonth"
-import EventAvailableIcon from "@mui/icons-material/EventAvailable"
 import PeopleIcon from "@mui/icons-material/People"
 import BuildIcon from "@mui/icons-material/Build"
 import SettingsIcon from "@mui/icons-material/Settings"
@@ -87,7 +85,19 @@ export default function SideBar({ onNavigate }: { onNavigate?: () => void }) {
 
       {/* User card */}
       {!compact && (
-        <div className="mb-6 mx-1 p-3 bg-gradient-to-br from-blue-50 to-slate-50 rounded-2xl border border-slate-100">
+        <NavLink
+          to="/account"
+          onClick={onNavigate}
+          title="My Profile"
+          aria-label="Open my profile"
+          className={({ isActive }) =>
+            `mb-6 mx-1 p-3 rounded-2xl border transition-colors ${
+              isActive
+                ? "bg-blue-50 border-blue-200"
+                : "bg-gradient-to-br from-blue-50 to-slate-50 border-slate-100 hover:border-blue-200"
+            }`
+          }
+        >
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center text-sm font-bold shrink-0">
               {firstName.charAt(0).toUpperCase()}
@@ -99,20 +109,11 @@ export default function SideBar({ onNavigate }: { onNavigate?: () => void }) {
               <span className="text-xs text-slate-500">Welcome back</span>
             </div>
           </div>
-        </div>
+        </NavLink>
       )}
 
       {/* Main nav */}
       <div className="flex-1 flex flex-col gap-1 mx-1">
-        <NavLink
-          to="/account"
-          onClick={onNavigate}
-          className={({ isActive }) => navLinkClass(isActive, compact)}
-          title="My Profile"
-        >
-          <PersonIcon fontSize="small" />
-          {!compact && "My Profile"}
-        </NavLink>
         <NavLink
           to="/"
           end
@@ -131,15 +132,6 @@ export default function SideBar({ onNavigate }: { onNavigate?: () => void }) {
         >
           <GroupsIcon fontSize="small" />
           {!compact && "Shift Pool"}
-        </NavLink>
-        <NavLink
-          to="/availability"
-          onClick={onNavigate}
-          className={({ isActive }) => navLinkClass(isActive, compact)}
-          title="Availability"
-        >
-          <EventAvailableIcon fontSize="small" />
-          {!compact && "Availability"}
         </NavLink>
         <NavLink
           to="/schedule"
