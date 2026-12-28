@@ -45,9 +45,7 @@ import {
   inviteUser,
   createDynamicRole,
   deleteDynamicRole,
-  getAppUserById,
   getDynamicRoles,
-  updateAppUserRoles,
   updateDynamicRole,
 } from "../../utils/schedulingApi"
 import type {
@@ -72,20 +70,6 @@ interface AppRole {
   description: string
   role_type?: "MAIN" | "SUB"
   role_scope?: "FOH" | "BOH" | null
-}
-
-const primaryRoleCodes = new Set([
-  "admin",
-  "foh",
-  "boh",
-  "foh_manager",
-  "boh_manager",
-])
-
-function getPrimaryScope(roleCode: string): "FOH" | "BOH" | null {
-  if (roleCode === "foh" || roleCode === "foh_manager") return "FOH"
-  if (roleCode === "boh" || roleCode === "boh_manager") return "BOH"
-  return null
 }
 
 export default function StaffManagementPage() {
@@ -133,11 +117,6 @@ export default function StaffManagementPage() {
     description: "",
     role_scope: "FOH" as "FOH" | "BOH",
   })
-  const [selectedUserUuid, setSelectedUserUuid] = useState("")
-  const [selectedPrimaryRole, setSelectedPrimaryRole] = useState("")
-  const [selectedSubRoles, setSelectedSubRoles] = useState<string[]>([])
-  const [loadingUserRoles, setLoadingUserRoles] = useState(false)
-  const [savingUserRoles, setSavingUserRoles] = useState(false)
   const [roleSearch, setRoleSearch] = useState("")
   const [roleScopeFilter, setRoleScopeFilter] = useState<"ALL" | "FOH" | "BOH">(
     "ALL",
@@ -165,28 +144,6 @@ export default function StaffManagementPage() {
   useEffect(() => {
     loadData()
   }, [])
-
-  const primaryRoles = useMemo(
-    () =>
-      allRoles
-        .filter((r) => primaryRoleCodes.has(r.code))
-        .sort((a, b) => a.description.localeCompare(b.description)),
-    [allRoles],
-  )
-
-  const subRoles = useMemo(
-    () =>
-      allRoles
-        .filter((r) => r.role_type === "SUB")
-        .sort((a, b) => a.description.localeCompare(b.description)),
-    [allRoles],
-  )
-
-  const filteredSubRoles = useMemo(() => {
-    const scope = getPrimaryScope(selectedPrimaryRole)
-    if (!scope) return []
-    return subRoles.filter((r) => r.role_scope === scope)
-  }, [selectedPrimaryRole, subRoles])
 
   const filteredRoles = useMemo(() => {
     const searchTerm = roleSearch.trim().toLowerCase()
@@ -488,54 +445,6 @@ export default function StaffManagementPage() {
     }
   }
 
-  async function loadSelectedUserRoles(uuid: string) {
-    if (!uuid) {
-      setSelectedPrimaryRole("")
-      setSelectedSubRoles([])
-      return
-    }
-    setLoadingUserRoles(true)
-    try {
-      const user = await getAppUserById(uuid)
-      const codes = (user.role_assignments || []).map(
-        (assignment: any) => assignment.role_code,
-      )
-      const primary = codes.find((code: string) => primaryRoleCodes.has(code))
-      const subs = codes.filter((code: string) => !primaryRoleCodes.has(code))
-      setSelectedPrimaryRole(primary || "")
-      setSelectedSubRoles(subs)
-    } catch (err: any) {
-      setSelectedPrimaryRole("")
-      setSelectedSubRoles([])
-      toast.error(err?.response?.data?.message || "Failed to load user roles")
-    } finally {
-      setLoadingUserRoles(false)
-    }
-  }
-
-  async function handleSaveUserRoles() {
-    if (!selectedUserUuid) {
-      toast.error("Please select a user")
-      return
-    }
-    if (!selectedPrimaryRole) {
-      toast.error("Please select exactly one primary role")
-      return
-    }
-    const payloadRoles = [selectedPrimaryRole, ...selectedSubRoles]
-    setSavingUserRoles(true)
-    try {
-      await updateAppUserRoles(selectedUserUuid, payloadRoles)
-      toast.success("User roles updated")
-      await loadSelectedUserRoles(selectedUserUuid)
-      await loadData()
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || "Failed to update user roles")
-    } finally {
-      setSavingUserRoles(false)
-    }
-  }
-
   function handleRoleRowsPerPageChange(event: ChangeEvent<HTMLInputElement>) {
     setRoleRowsPerPage(parseInt(event.target.value, 10))
     setRolePage(0)
@@ -819,112 +728,6 @@ export default function StaffManagementPage() {
             />
           </Paper>
 
-          <Paper className="p-4">
-            <Typography variant="h6" className="mb-3">
-              Assign User Primary Role + Sub-roles
-            </Typography>
-            <Box className="grid gap-3 md:grid-cols-3">
-              <TextField
-                select
-                label="User"
-                value={selectedUserUuid}
-                onChange={(e) => {
-                  const uuid = e.target.value
-                  setSelectedUserUuid(uuid)
-                  void loadSelectedUserRoles(uuid)
-                }}
-              >
-                {users
-                  .sort((a, b) =>
-                    `${a.first_name} ${a.last_name}`.localeCompare(
-                      `${b.first_name} ${b.last_name}`,
-                    ),
-                  )
-                  .map((u) => (
-                    <MenuItem key={u.uuid} value={u.uuid}>
-                      {u.first_name} {u.last_name} ({u.email})
-                    </MenuItem>
-                  ))}
-              </TextField>
-
-              <TextField
-                select
-                label="Primary Role"
-                value={selectedPrimaryRole}
-                onChange={(e) => {
-                  const primaryRoleCode = e.target.value
-                  setSelectedPrimaryRole(primaryRoleCode)
-                  const scope = getPrimaryScope(primaryRoleCode)
-                  if (scope) {
-                    setSelectedSubRoles((current) =>
-                      current.filter((subRoleCode) => {
-                        const role = subRoles.find(
-                          (r) => r.code === subRoleCode,
-                        )
-                        return role?.role_scope === scope
-                      }),
-                    )
-                  } else {
-                    setSelectedSubRoles([])
-                  }
-                }}
-                disabled={!selectedUserUuid || loadingUserRoles}
-              >
-                {primaryRoles.map((role) => (
-                  <MenuItem key={role.code} value={role.code}>
-                    {role.description} ({role.code})
-                  </MenuItem>
-                ))}
-              </TextField>
-
-              <TextField
-                select
-                label="Sub-roles / Positions"
-                value={selectedSubRoles}
-                SelectProps={{ multiple: true }}
-                onChange={(e) =>
-                  setSelectedSubRoles(
-                    typeof e.target.value === "string"
-                      ? e.target.value.split(",")
-                      : e.target.value,
-                  )
-                }
-                disabled={
-                  !selectedUserUuid || !selectedPrimaryRole || loadingUserRoles
-                }
-                helperText={
-                  selectedPrimaryRole
-                    ? `Only ${getPrimaryScope(selectedPrimaryRole) || ""} sub-roles are selectable`
-                    : "Select primary role first"
-                }
-              >
-                {filteredSubRoles.map((role) => (
-                  <MenuItem key={role.code} value={role.code}>
-                    {role.description} ({role.code})
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Box>
-            <Box className="mt-3 flex justify-end">
-              <Button
-                variant="contained"
-                disabled={
-                  !selectedUserUuid ||
-                  !selectedPrimaryRole ||
-                  savingUserRoles ||
-                  loadingUserRoles
-                }
-                onClick={handleSaveUserRoles}
-              >
-                {savingUserRoles ? "Saving..." : "Save User Role Setup"}
-              </Button>
-            </Box>
-            {loadingUserRoles && (
-              <Alert severity="info" className="mt-3">
-                Loading user roles...
-              </Alert>
-            )}
-          </Paper>
         </Box>
       )}
 
