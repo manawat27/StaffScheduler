@@ -1,14 +1,10 @@
-import { AppUsersRoles } from "src/app-users-roles/entities/app-users-roles.entity";
 import { AppUserRoleAssignment } from "./app-user-role-assignment.entity";
 
 import {
   Column,
   CreateDateColumn,
   Entity,
-  JoinColumn,
-  ManyToOne,
   OneToMany,
-  OneToOne,
   PrimaryColumn,
   UpdateDateColumn,
 } from "typeorm";
@@ -43,10 +39,6 @@ export class AppUsers {
 
   @Column({ name: "postal_code", nullable: true })
   postal_code: string;
-
-  @ManyToOne(() => AppUsersRoles, (role) => role.roles)
-  @JoinColumn({ name: "role", referencedColumnName: "code" })
-  role: AppUsersRoles;
 
   @OneToMany(
     () => AppUserRoleAssignment,

@@ -1,4 +1,3 @@
-import { AppUsers } from 'src/app-users/entities/app-users.entity';
 import { AppUserRoleAssignment } from 'src/app-users/entities/app-user-role-assignment.entity';
 import { Column, CreateDateColumn, Entity, OneToMany, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
@@ -18,8 +17,6 @@ export class AppUsersRoles {
   effective_date: Date;
   @Column({ nullable: false })
   expiry_date: Date;
-  @OneToMany(() => AppUsers, (app_users) => app_users.role)
-  roles: AppUsers[];
   @OneToMany(() => AppUserRoleAssignment, (roleAssignment) => roleAssignment.role)
   user_assignments: AppUserRoleAssignment[];
   @Column()

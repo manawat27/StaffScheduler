@@ -6,7 +6,6 @@ export class CreateKeycloakUserDto extends PickType(KeycloakUserDto, [
   'user_name',
   'first_name',
   'last_name',
-  'role',
   'roles',
   'phone',
 ]) {}

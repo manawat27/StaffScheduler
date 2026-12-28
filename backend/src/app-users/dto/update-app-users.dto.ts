@@ -11,7 +11,6 @@ export class UpdateAppUserDto extends PickType(AppUserDto, [
   "country",
   "city",
   "postal_code",
-  "role",
   "enabled",
   "avatar",
   "who_updated",

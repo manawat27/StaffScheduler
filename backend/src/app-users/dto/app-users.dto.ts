@@ -1,6 +1,4 @@
 import { IsEmail } from "class-validator";
-import { AppUsersRoles } from "src/app-users-roles/entities/app-users-roles.entity";
-
 export class AppUserDto {
   uuid: string;
   @IsEmail({}, { message: "Please enter the valid email." })
@@ -13,7 +11,6 @@ export class AppUserDto {
   country?: string;
   city?: string;
   postal_code?: string;
-  role: AppUsersRoles | string;
   enabled: boolean;
   avatar?: Buffer;
   who_created?: string;

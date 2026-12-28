@@ -3,7 +3,6 @@ export class KeycloakUserDto {
   user_name: string;
   first_name: string;
   last_name: string;
-  role?: string;
   roles?: string[];
   enabled?: boolean;
   email_verified?: boolean;

@@ -6,7 +6,6 @@ export class UpdateKeycloakUserDto extends PickType(KeycloakUserDto, [
   "user_name",
   "first_name",
   "last_name",
-  "role",
   "roles",
   "enabled",
   "email_verified",

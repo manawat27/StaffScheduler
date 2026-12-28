@@ -53,7 +53,6 @@ export default function EditUserInfo({
         email,
         phone,
         date_of_birth: dateOfBirth,
-        role: roles[0] ?? "",
         roles,
         country,
         city,

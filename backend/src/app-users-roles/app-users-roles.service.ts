@@ -11,6 +11,7 @@ import { REQUEST } from "@nestjs/core";
 import { CreateAppUsersRolesDto } from "./dto/create-app-users-roles.dto";
 import { UpdateAppUsersRolesDto } from "./dto/update-app-users-roles.dto";
 import { AppUserRoleAssignment } from "src/app-users/entities/app-user-role-assignment.entity";
+import { Position } from "src/position/entities/position.entity";
 
 @Injectable()
 export class AppUsersRolesService {
@@ -30,6 +31,14 @@ export class AppUsersRolesService {
       throw new Error("Database connection not set on request");
     }
     return connection.getRepository(AppUserRoleAssignment);
+  }
+
+  private get positionRepository(): Repository<Position> {
+    const connection = this.request.dbConnection as DataSource;
+    if (!connection) {
+      throw new Error("Database connection not set on request");
+    }
+    return connection.getRepository(Position);
   }
 
   findAll() {
@@ -74,7 +83,33 @@ export class AppUsersRolesService {
       who_updated: whoCreated,
     });
 
-    return this.appUsersRolesRepository.save(role);
+    const savedRole = await this.appUsersRolesRepository.save(role);
+
+    const existingPosition = await this.positionRepository.findOne({
+      where: [{ role_code: code }, { name: dto.description.trim() }],
+    });
+
+    if (existingPosition) {
+      existingPosition.role_code = code;
+      existingPosition.role_scope = dto.role_scope;
+      existingPosition.description = dto.description.trim();
+      existingPosition.is_active = true;
+      existingPosition.who_updated = whoCreated;
+      await this.positionRepository.save(existingPosition);
+    } else {
+      const position = this.positionRepository.create({
+        name: dto.description.trim(),
+        description: dto.description.trim(),
+        role_code: code,
+        role_scope: dto.role_scope,
+        is_active: true,
+        who_created: whoCreated,
+        who_updated: whoCreated,
+      });
+      await this.positionRepository.save(position);
+    }
+
+    return savedRole;
   }
 
   async updateDynamicRole(
@@ -93,7 +128,21 @@ export class AppUsersRolesService {
     role.description = dto.description?.trim() || role.description;
     role.role_scope = dto.role_scope || role.role_scope;
     role.who_updated = whoUpdated;
-    return this.appUsersRolesRepository.save(role);
+    const savedRole = await this.appUsersRolesRepository.save(role);
+
+    const linkedPosition = await this.positionRepository.findOne({
+      where: { role_code: code },
+    });
+
+    if (linkedPosition) {
+      linkedPosition.name = savedRole.description;
+      linkedPosition.description = savedRole.description;
+      linkedPosition.role_scope = savedRole.role_scope;
+      linkedPosition.who_updated = whoUpdated;
+      await this.positionRepository.save(linkedPosition);
+    }
+
+    return savedRole;
   }
 
   async deleteDynamicRole(code: string) {
@@ -115,6 +164,15 @@ export class AppUsersRolesService {
       throw new BadRequestException(
         "Cannot delete role while it is assigned to users",
       );
+    }
+
+    const linkedPosition = await this.positionRepository.findOne({
+      where: { role_code: code },
+    });
+    if (linkedPosition) {
+      linkedPosition.is_active = false;
+      linkedPosition.who_updated = "system";
+      await this.positionRepository.save(linkedPosition);
     }
 
     await this.appUsersRolesRepository.delete({ code });

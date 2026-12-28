@@ -20,6 +20,8 @@ import { KeycloakUserService } from "src/keycloak-user/keycloak-user.service";
 import { UpdateKeycloakUserDto } from "src/keycloak-user/dto/update-keycloak-user.dto";
 import { AppUsersRoles } from "src/app-users-roles/entities/app-users-roles.entity";
 import { AppUserRoleAssignment } from "./entities/app-user-role-assignment.entity";
+import { StaffProfile } from "src/staff-profile/entities/staff-profile.entity";
+import { Position } from "src/position/entities/position.entity";
 
 const relations = entityRelations.AppUser;
 
@@ -68,26 +70,32 @@ export class AppUserService {
     return connection.getRepository(AppUsersRoles);
   }
 
+  private get staffProfileRepository(): Repository<StaffProfile> {
+    const connection = this.request.dbConnection as DataSource;
+    if (!connection) {
+      throw new Error("Database connection not set on request");
+    }
+    return connection.getRepository(StaffProfile);
+  }
+
+  private get positionRepository(): Repository<Position> {
+    const connection = this.request.dbConnection as DataSource;
+    if (!connection) {
+      throw new Error("Database connection not set on request");
+    }
+    return connection.getRepository(Position);
+  }
+
   async create(createAppUserDto: CreateAppUserDto) {
-    const roleCode =
-      typeof createAppUserDto.role === "string"
-        ? createAppUserDto.role
-        : createAppUserDto.role?.code;
     const createAppUser = this.appUserRepository.create({
       ...createAppUserDto,
-      role: roleCode ? ({ code: roleCode } as AppUsersRoles) : undefined,
     });
     return this.appUserRepository.save(createAppUser);
   }
 
   async update(uuid: string, updateAppUserDto: UpdateAppUserDto) {
-    const roleCode =
-      typeof updateAppUserDto.role === "string"
-        ? updateAppUserDto.role
-        : updateAppUserDto.role?.code;
     await this.appUserRepository.update(uuid, {
       ...updateAppUserDto,
-      role: roleCode ? ({ code: roleCode } as AppUsersRoles) : undefined,
     });
     return this.appUserRepository.findOne({ where: { uuid } });
   }
@@ -118,10 +126,17 @@ export class AppUserService {
   }
 
   findUsersByRole(roleCode: string) {
-    return this.appUserRepository.find({
-      where: { role: { code: roleCode }, enabled: true },
-      relations: ["role"],
-    });
+    return this.appUserRepository
+      .createQueryBuilder("appUser")
+      .innerJoin(
+        AppUserRoleAssignment,
+        "roleAssignment",
+        "roleAssignment.user_uuid = appUser.uuid",
+      )
+      .where("roleAssignment.role_code = :roleCode", { roleCode })
+      .andWhere("appUser.enabled = :enabled", { enabled: true })
+      .orderBy("appUser.user_name", "ASC")
+      .getMany();
   }
 
   async findOne(uuid: string) {
@@ -147,28 +162,6 @@ export class AppUserService {
           .filter((roleCode): roleCode is string => !!roleCode),
       ),
     );
-  }
-
-  private getCompatibilityRoleCode(roleCodes: string[]): string {
-    const priorities = [
-      "admin",
-      "foh_manager",
-      "boh_manager",
-      "foh",
-      "boh",
-      "host",
-      "server",
-      "expo",
-      "bartender",
-    ];
-
-    for (const roleCode of priorities) {
-      if (roleCodes.includes(roleCode)) {
-        return roleCode;
-      }
-    }
-
-    return roleCodes[0];
   }
 
   async setUserRoles(uuid: string, roleCodes: string[], assignedBy: string) {
@@ -197,23 +190,19 @@ export class AppUserService {
       );
     }
 
-    const expandedRoleCodes = new Set(normalizedRoleCodes);
+    const roleByCode = new Map(
+      existingRoleRecords.map((roleRecord) => [roleRecord.code, roleRecord]),
+    );
     for (const roleRecord of existingRoleRecords) {
       if (roleRecord.role_type === "LEGACY") {
         throw new BadRequestException(
           `Legacy role '${roleRecord.code}' is no longer supported`,
         );
       }
-      if (roleRecord.role_type === "SUB" && roleRecord.role_scope === "FOH") {
-        expandedRoleCodes.add("foh");
-      }
-      if (roleRecord.role_type === "SUB" && roleRecord.role_scope === "BOH") {
-        expandedRoleCodes.add("boh");
-      }
     }
 
-    const roleCodesToAssign = Array.from(expandedRoleCodes);
-    const mainRoles = new Set([
+    const roleCodesToAssign = Array.from(new Set(normalizedRoleCodes));
+    const primaryRoleCodes = new Set([
       "admin",
       "foh",
       "boh",
@@ -221,10 +210,40 @@ export class AppUserService {
       "boh_manager",
     ]);
 
-    if (!roleCodesToAssign.some((roleCode) => mainRoles.has(roleCode))) {
+    const assignedPrimaryRoles = roleCodesToAssign.filter((roleCode) =>
+      primaryRoleCodes.has(roleCode),
+    );
+    if (assignedPrimaryRoles.length !== 1) {
       throw new BadRequestException(
-        "At least one main role is required (admin, foh, boh, foh_manager, boh_manager)",
+        "Exactly one primary role is required (admin, foh, boh, foh_manager, boh_manager)",
       );
+    }
+    const primaryRoleCode = assignedPrimaryRoles[0];
+    const expectedScope =
+      primaryRoleCode === "foh" || primaryRoleCode === "foh_manager"
+        ? "FOH"
+        : primaryRoleCode === "boh" || primaryRoleCode === "boh_manager"
+          ? "BOH"
+          : null;
+
+    if (expectedScope) {
+      const invalidScopedSubRoles: string[] = [];
+      for (const roleCode of roleCodesToAssign) {
+        const roleRecord = roleByCode.get(roleCode);
+        if (
+          roleRecord &&
+          roleRecord.role_type === "SUB" &&
+          roleRecord.role_scope !== expectedScope
+        ) {
+          invalidScopedSubRoles.push(roleRecord.code);
+        }
+      }
+
+      if (invalidScopedSubRoles.length > 0) {
+        throw new BadRequestException(
+          `Sub-roles must match primary scope ${expectedScope}. Invalid roles: ${invalidScopedSubRoles.join(", ")}`,
+        );
+      }
     }
 
     const existingAssignments = await this.appUserRolesRepository.find({
@@ -259,8 +278,68 @@ export class AppUserService {
       await this.appUserRolesRepository.save(assignmentsToCreate);
     }
 
+    const staffProfile = await this.staffProfileRepository.findOne({
+      where: { user_uuid: uuid },
+    });
+    const preferredPositionRoleCodes = roleCodesToAssign.filter(
+      (roleCode) => roleByCode.get(roleCode)?.role_type === "SUB",
+    );
+
+    if (preferredPositionRoleCodes.length === 0) {
+      if (roleCodesToAssign.includes("foh_manager")) {
+        preferredPositionRoleCodes.push("foh_manager");
+      } else if (roleCodesToAssign.includes("boh_manager")) {
+        preferredPositionRoleCodes.push("boh_manager");
+      }
+    }
+
+    let derivedPositionId: string | null = null;
+    if (preferredPositionRoleCodes.length > 0) {
+      const positionsByRoleCode = await this.positionRepository.find({
+        where: {
+          role_code: In(preferredPositionRoleCodes),
+          is_active: true,
+        },
+      });
+
+      if (positionsByRoleCode.length === 0 && staffProfile) {
+        throw new BadRequestException(
+          `No active position mapping found for role(s): ${preferredPositionRoleCodes.join(", ")}`,
+        );
+      }
+
+      const positionByRoleCode = new Map(
+        positionsByRoleCode.map((position) => [position.role_code, position]),
+      );
+
+      if (staffProfile?.position_id) {
+        const currentPosition = positionsByRoleCode.find(
+          (position) => position.id === staffProfile.position_id,
+        );
+        if (currentPosition) {
+          derivedPositionId = currentPosition.id;
+        }
+      }
+
+      if (!derivedPositionId) {
+        for (const roleCode of preferredPositionRoleCodes) {
+          const mappedPosition = positionByRoleCode.get(roleCode);
+          if (mappedPosition) {
+            derivedPositionId = mappedPosition.id;
+            break;
+          }
+        }
+      }
+    }
+
+    if (staffProfile) {
+      await this.staffProfileRepository.update(staffProfile.id, {
+        position_id: derivedPositionId,
+        who_updated: assignedBy,
+      });
+    }
+
     await this.appUserRepository.update(uuid, {
-      role: { code: this.getCompatibilityRoleCode(roleCodesToAssign) },
       who_updated: assignedBy,
     });
 

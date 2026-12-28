@@ -87,16 +87,19 @@ export class OrganizationService {
       payment_customer_id: '',
     });
     await this.organizationRepository.manager.query(
-      `INSERT INTO "${schemaName}".app_users (uuid, first_name, last_name, email, user_name, role, who_created) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      `INSERT INTO "${schemaName}".app_users (uuid, first_name, last_name, email, user_name, who_created) VALUES ($1, $2, $3, $4, $5, $6)`,
       [
         userObject.uuid,
         userObject.first_name,
         userObject.last_name,
         userObject.email,
         userObject.user_name,
-        'admin',
         user.username,
       ]
+    );
+    await this.organizationRepository.manager.query(
+      `INSERT INTO "${schemaName}".app_user_roles (user_uuid, role_code, assigned_by) VALUES ($1, $2, $3) ON CONFLICT (user_uuid, role_code) DO NOTHING`,
+      [userObject.uuid, 'admin', user.username]
     );
     await this.keycloakUserService.signupUser(user, orgId);
   }

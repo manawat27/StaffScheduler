@@ -276,12 +276,26 @@ export const updateAppUserRoles = (uuid: string, roles: string[]) =>
 
 export const getRoles = () =>
   api
-    .get<{ code: string; description: string }[]>("/app-user-role")
+    .get<
+      {
+        code: string
+        description: string
+        role_type?: "MAIN" | "SUB"
+        role_scope?: "FOH" | "BOH" | null
+      }[]
+    >("/app-user-role")
     .then((r) => r.data)
 
 export const getDynamicRoles = () =>
   api
-    .get<{ code: string; description: string; role_scope: "FOH" | "BOH" }[]>(
+    .get<
+      {
+        code: string
+        description: string
+        role_type?: "SUB"
+        role_scope: "FOH" | "BOH"
+      }[]
+    >(
       "/app-user-role/dynamic",
     )
     .then((r) => r.data)
@@ -307,7 +321,6 @@ export const inviteUser = (data: {
   user_name: string
   first_name: string
   last_name: string
-  role?: string
-  roles?: string[]
+  roles: string[]
   phone?: string
 }) => api.post("/keycloak-user", data).then((r) => r.data)

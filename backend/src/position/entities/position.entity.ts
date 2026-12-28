@@ -17,6 +17,12 @@ export class Position {
   @Column({ type: "text", nullable: true })
   description: string;
 
+  @Column({ name: "role_code", nullable: true, unique: true })
+  role_code: string;
+
+  @Column({ name: "role_scope", nullable: true })
+  role_scope: string;
+
   @Column({ name: "is_active", default: true })
   is_active: boolean;
 

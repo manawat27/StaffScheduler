@@ -61,30 +61,11 @@ export class KeycloakUserService {
   }
 
   private extractRequestedRoleCodes(payload: {
-    role?: unknown;
     roles?: unknown;
   }): string[] {
     const roleCodes = this.normalizeRoleCodes(payload.roles);
 
-    if (roleCodes.length > 0) {
-      return roleCodes;
-    }
-
-    if (typeof payload.role === "string" && payload.role.trim()) {
-      return [payload.role.trim()];
-    }
-
-    if (
-      payload.role &&
-      typeof payload.role === "object" &&
-      "code" in payload.role &&
-      typeof (payload.role as { code?: string }).code === "string" &&
-      (payload.role as { code: string }).code.trim()
-    ) {
-      return [(payload.role as { code: string }).code.trim()];
-    }
-
-    return [];
+    return roleCodes;
   }
 
   private ensureNoLegacyRoleCodes(roleCodes: string[]) {
@@ -177,7 +158,6 @@ export class KeycloakUserService {
         first_name: newUser.firstName,
         last_name: newUser.lastName,
         phone: createKeycloakUserDto.phone,
-        role: requestedRoleCodes[0],
         enabled: true,
         who_created: authenticatedUser.id,
       });
@@ -295,10 +275,7 @@ export class KeycloakUserService {
         this.extractRequestedRoleCodes(updateKeycloakUserDto);
       this.ensureNoLegacyRoleCodes(requestedRoleCodes);
       const requestedSingleRoleCode =
-        requestedRoleCodes[0] ||
-        (typeof updateKeycloakUserDto.role === "string"
-          ? updateKeycloakUserDto.role
-          : existingAppUser?.role?.code);
+        requestedRoleCodes[0] || existingAppUser?.role_assignments?.[0]?.role_code;
 
       if (!requestedSingleRoleCode) {
         throw new BadRequestException(
@@ -375,8 +352,6 @@ export class KeycloakUserService {
           updateKeycloakUserDto.postal_code != ""
             ? updateKeycloakUserDto.postal_code
             : "",
-        role:
-          requestedSingleRoleCode,
         enabled: updateKeycloakUserDto.enabled,
         who_updated: who_updated,
       });
@@ -393,8 +368,6 @@ export class KeycloakUserService {
           country: updateKeycloakUserDto.country,
           city: updateKeycloakUserDto.city,
           postal_code: updateKeycloakUserDto.postal_code,
-          role:
-            requestedSingleRoleCode,
           enabled: updateKeycloakUserDto.enabled,
           who_created: who_updated,
         });

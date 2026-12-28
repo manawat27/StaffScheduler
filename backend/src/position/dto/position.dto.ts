@@ -15,6 +15,14 @@ export class PositionDto {
   @IsBoolean()
   is_active?: boolean;
 
+  @IsOptional()
+  @IsString()
+  role_code?: string;
+
+  @IsOptional()
+  @IsString()
+  role_scope?: "FOH" | "BOH";
+
   who_created?: string;
   when_created?: Date;
   who_updated?: string;
